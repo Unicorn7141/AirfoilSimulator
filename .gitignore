@@ -1,0 +1,59 @@
+# CMake build directories and generated files
+/cmake-build-*/
+/build/
+/build-*/
+/out/
+/_deps/
+/CMakeFiles/
+/CMakeCache.txt
+/cmake_install.cmake
+/CTestTestfile.cmake
+/DartConfiguration.tcl
+/Testing/
+/compile_commands.json
+/build.ninja
+/rules.ninja
+/.ninja_deps
+/.ninja_log
+/CMakeUserPresets.json
+
+# IDE and editor settings (local to each developer)
+/.idea/
+/.vscode/
+*.iml
+*.user
+*.user.*
+
+# Compiled binaries and intermediate objects
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.pdb
+*.ilk
+*.exp
+
+# Test coverage output
+*.gcno
+*.gcda
+*.gcov
+/coverage/
+
+# Local environment and temporary files
+.env
+.env.*
+!.env.example
+*.log
+*.tmp
+*.swp
+*~
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
