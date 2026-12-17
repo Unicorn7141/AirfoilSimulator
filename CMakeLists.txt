@@ -24,17 +24,20 @@ option(AIRFOIL_BUILD_GUI "Build the Qt desktop application" ON)
 # Core library
 # ============================================================
 
-add_library(AirfoilSimulator_core INTERFACE
+add_library(AirfoilSimulator_core STATIC
         src/core/math/vector2.h
         src/core/math/vector3.h
         src/core/math/constants.h
+
+        src/core/geometry/airfoil.h
+        src/core/geometry/airfoil.cpp
 )
 
-target_include_directories(AirfoilSimulator_core INTERFACE
+target_include_directories(AirfoilSimulator_core PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
 
-target_compile_features(AirfoilSimulator_core INTERFACE
+target_compile_features(AirfoilSimulator_core PUBLIC
         cxx_std_20
 )
 

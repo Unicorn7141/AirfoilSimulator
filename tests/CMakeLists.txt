@@ -23,6 +23,7 @@ add_executable(AirfoilSimulator_tests
         math/constants_test.cpp
         math/vector2_test.cpp
         math/vector3_test.cpp
+        math/airfoil_test.cpp
 )
 
 target_link_libraries(AirfoilSimulator_tests PRIVATE
