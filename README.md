@@ -4,7 +4,7 @@ A C++20 desktop application under development for designing airfoils, analyzing 
 
 The project aims to connect mathematical airfoil geometry, aerodynamic simulation, and physical experimentation in a single application. Its computational core is independent of Qt so that numerical algorithms can be tested and developed separately from the graphical interface.
 
-**Status:** Early development (v0.1.0). The mathematical foundation and unit-testing infrastructure are operational. Airfoil generation, aerodynamic analysis, and wing export are planned features, not yet implemented.
+**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, and unit-testing infrastructure are operational. Airfoil file import/export, aerodynamic analysis, interactive visualization, and wing export are planned features.
 
 ## Features and roadmap
 
@@ -13,8 +13,10 @@ The project aims to connect mathematical airfoil geometry, aerodynamic simulatio
 - [x] Principal-axis and arbitrary-axis 3D rotations using Rodrigues' formula
 - [x] Mathematical constants and degree/radian conversions
 - [x] GoogleTest and CTest integration
-- [ ] Generic airfoil geometry and geometric properties
-- [ ] NACA four-digit airfoil generation
+- [x] Generic airfoil geometry and geometric properties
+- [x] NACA four-digit airfoil generation with cosine spacing and open or closed trailing edges
+- [x] Unit tests for airfoil geometry and NACA four-digit generation
+- [ ] Airfoil coordinate file (.dat) import and export
 - [ ] Three-dimensional wing geometry and mesh generation
 - [ ] Flow conditions and aerodynamic analysis
 - [ ] Pressure, velocity, and airflow visualization
@@ -49,17 +51,25 @@ AirfoilSimulator/
 │       │   ├── constants.h
 │       │   ├── vector2.h
 │       │   └── vector3.h
-│       ├── geometry/       # Planned
+│       ├── geometry/
+│       │   ├── airfoil.h
+│       │   ├── airfoil.cpp
+│       │   ├── naca4.h
+│       │   └── naca4.cpp
+│       ├── io/             # Planned
 │       ├── mesh/           # Planned
 │       ├── aerodynamics/   # Planned
 │       ├── simulation/     # Planned
 │       └── export/         # Planned
 ├── tests/
 │   ├── CMakeLists.txt
-│   └── math/
-│       ├── constants_test.cpp
-│       ├── vector2_test.cpp
-│       └── vector3_test.cpp
+│   ├── math/
+│   │   ├── constants_test.cpp
+│   │   ├── vector2_test.cpp
+│   │   └── vector3_test.cpp
+│   └── geometry/
+│       ├── airfoil_test.cpp
+│       └── naca4_test.cpp
 ├── resources/
 └── docs/
 ```
@@ -117,9 +127,9 @@ Local IDE settings and machine-specific CMake user presets are intentionally exc
 
 ## Testing status
 
-Latest confirmed test run: **December 16, 2026** — **106 of 106 tests passed** using CTest in CLion.
+Latest reported local test run: **December 18, 2026** — all tests passed, including the airfoil geometry and NACA four-digit suites.
 
-The current suite covers mathematical constants, angle conversions, vector arithmetic, exception handling, dot and cross products, normalization, angular calculations, and 2D and 3D rotation invariants. This verifies the tested mathematical operations; it does not establish aerodynamic accuracy or validate future simulation features.
+The current suite covers mathematical constants, angle conversions, vector arithmetic, exception handling, dot and cross products, normalization, angular calculations, and 2D and 3D rotation invariants. The geometry suites additionally exercise airfoil properties, input validation, and NACA four-digit generation. These tests verify the covered mathematical and geometric behavior; they do not establish aerodynamic accuracy or validate future simulation features.
 
 ## Design principles
 
