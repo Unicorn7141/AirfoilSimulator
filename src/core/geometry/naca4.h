@@ -1,0 +1,8 @@
+//
+// Created by Harel on 17/12/2026.
+//
+
+#ifndef AIRFOILSIMULATOR_NACA4_H
+#define AIRFOILSIMULATOR_NACA4_H
+
+#endif //AIRFOILSIMULATOR_NACA4_H
