@@ -1,18 +1,21 @@
-# `src/core/io` - DAT Import, Export, and Library
+# `src/core/io` - DAT I/O and Airfoil Library
 
-`AirfoilIO` reads and writes Selig DAT files. `AirfoilLib` manages DAT entries in a caller-selected directory and uses `AirfoilIO` to read and write coordinates.
+Reads and writes normalized airfoil coordinate files and manages a persistent directory of those files. Both classes are independent of Qt and share a single Selig DAT serialization format.
 
 ## Operation and overview
 
 | Item | Value |
 | --- | --- |
-| Role | Converts between `geometry::Airfoil` and chord-normalized Selig-format text files |
+| Role | `AirfoilIO` converts between `geometry::Airfoil` and normalized Selig-format text files; `AirfoilLib` manages a folder of DAT files |
 | Namespace | `airfoil::io` |
-| Files | `airfoilio.h/.cpp` and `airfoillib.h/.cpp` |
-| Project dependencies | `core/geometry/airfoil.h` (and through it `core/math/vector2.h`) |
-| Consumers | The DAT tests and callers through the core API |
+| Files | `airfoilio.h/.cpp`, `airfoillib.h/.cpp` (2 headers, 2 sources) |
+| Project dependencies | `core/geometry/airfoil.h` (and through it `core/math/vector2.h`); `AirfoilLib` delegates import and export to `AirfoilIO` |
+| Standard headers | Filesystem paths and containers; stream, numeric, locale and parsing utilities for DAT I/O; algorithms, clocks, atomics and filesystem error handling for the library |
+| Consumers | DAT and library tests; callers through the core API (GUI integration planned) |
 | Build | Part of `AirfoilSimulator_core` |
 | Tests | [I/O tests](../../../tests/io/README.md), including coordinate round trips and library operations |
+
+## AirfoilIO — direct file access
 
 ### File format (Selig)
 
@@ -52,21 +55,7 @@ exportDAT(path, airfoil)
 | Blank name, malformed row, fewer than 3 points, LE missing, duplicated, ambiguous or at either end | `std::runtime_error` |
 | Parsed geometry violates an `Airfoil` invariant (TE midpoint, orientation, crossing, duplicates) | `std::invalid_argument` (from the `Airfoil` constructor) |
 
-The class is stateless. Each stream sets its own locale with `imbue`, so numeric conversion does not depend on the global C++ locale. The separator check uses `std::isspace`, which consults the active C locale. Concurrent calls on independent files are not synchronized with other mutations; callers must coordinate access to the same underlying file, even through aliases.
-
-## Directory-backed library
-
-| Operation | Behavior |
-| --- | --- |
-| Construct | Resolve the supplied path to an absolute path and create missing directories. No default location is chosen. |
-| List | Scan the top-level directory on each call, skip symlink entries and non-regular files, and return sorted absolute paths with valid DAT basenames. Contents are not parsed. |
-| Load | Accept a basename present in the list, then parse it with the supplied physical chord length. |
-| Save | Reject an existing destination, export into a private staging directory beside it, then publish with a hard link. If another save claims the same name first, the link fails rather than overwriting. Staging cleanup is best effort. |
-| Remove | Delete the named regular DAT entry without reading its contents. Reject missing files, directories, and symlinks. |
-
-The basename must end in `.dat` (ASCII case-insensitive), contain no parent or root path, and avoid prohibited characters, ASCII control characters, and Windows device names such as `CON` or `COM1`. Spaces, multiple dots, and Unicode can be used where supported by the filesystem. Case collisions follow the underlying filesystem.
-
-Invalid arguments, missing entries, malformed DAT data, and filesystem failures can throw. Saving requires hard-link support; there is no overwrite or copy fallback. The library does not lock the directory against unrelated external changes, and listing is not a snapshot transaction. It does not validate DAT contents until load.
+`AirfoilIO` is stateless. Each stream sets its own locale with `imbue`, so numeric conversion does not depend on the global C++ locale. The separator check uses `std::isspace`, which consults the active C locale. Direct I/O does not require a DAT filename suffix, does not impose the library's filename restrictions, and can follow symbolic links. Callers must coordinate access to the same underlying file, even through aliases. Direct export creates or truncates its destination; use `AirfoilLib::saveAirfoil` for staged, no-overwrite publication inside the library.
 
 ## Mathematical basis and formulas
 
@@ -123,25 +112,99 @@ Implementation notes:
 - `file.bad() || !file.eof()` after the read loop distinguishes I/O errors from a normal end of file.
 - `exportDAT` creates or truncates the file but does not create parent directories, which a test confirms.
 
-### `airfoillib.h`
+## AirfoilLib — directory-based persistence
 
-Declares `airfoil::io::AirfoilLib`, a directory-backed interface for managing Selig DAT files. The object keeps one absolute directory path; it does not cache filenames or airfoils.
+### Directory and filename contract
 
-| API | Input and result |
+An `AirfoilLib` object contains one `std::filesystem::path directory`. Its constructor rejects an empty path or an existing non-directory, resolves the path with `std::filesystem::absolute`, and uses `create_directories` to create missing parents. It preserves existing contents. The resulting path is absolute, not necessarily canonical: root symlinks and lexical components such as `..` are not resolved away by the class. `getDirectory()` returns a const reference owned by the object.
+
+There is no global library location, database, index, configuration file, or metadata sidecar. The application chooses the directory; it may reopen it in another session. All stored profiles use the DAT format above, and a physical chord must be supplied at every load.
+
+`isFilenameValid` is a private, shared lexical validator used by listing, loading, saving and removal:
+
+1. Reject an empty path, root component or parent path. Operations take a single filename, not a full path or a path to a subdirectory.
+2. Reject `<>:"/\|?*` and UTF-8 code units below `0x20` (ASCII control characters, including embedded NUL).
+3. Compare the final extension with `.dat` after ASCII-only case folding. `.dat` by itself has no extension according to `std::filesystem::path::extension()` and is rejected.
+4. Take the part before the first dot, strip trailing ASCII spaces from that part for the reserved-name check, and compare it case-insensitively against `CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$` and `COM`/`LPT` followed by one digit 0–9 or superscript ¹, ² or ³. This is a deliberately conservative Windows-compatible rule enforced on every platform.
+
+| Accepted examples | Rejected examples |
 | --- | --- |
-| `AirfoilLib(path)` | Takes a caller-selected directory, resolves it to an absolute path, and creates missing directories. An empty path or an existing non-directory is rejected. |
-| `getDirectory()` | Returns a const reference to the stored absolute path. The reference is tied to the object’s lifetime. |
-| `listAirfoils()` | Returns sorted absolute paths for eligible entries. It is a fresh, non-recursive directory scan and does not parse DAT contents. |
-| `loadAirfoil(filename, chordLength)` | Accepts a basename, not one of the absolute paths returned by listing. If iterating over listed paths, pass `path.filename()`. The caller provides the physical chord because DAT does not store it. |
-| `saveAirfoil(filename, airfoil)` | Saves to a new DAT basename. The filename and the airfoil’s display name are separate. Existing files are not replaced. |
-| `removeAirfoil(filename)` | Removes an existing regular DAT entry, even when its coordinate contents are invalid. It does not remove directories or symlinks. |
+| `NACA2412.dat`, `NACA 2412.DAT`, `revision.2.DaT` | `../outside.dat`, `nested/foil.dat`, `C:foil.dat` |
+| Unicode filename with a DAT suffix | `foil.dat.bak`, `foil.dat `, `.dat` |
+| `CONCEPT.dat`, `COM10.dat` | `CON.dat`, `CON.backup.dat`, `LPT².dat` |
 
-### `airfoillib.cpp`
+The rule validates the library's naming policy, not every filesystem constraint (length, encoding conversion, permissions, volume-specific aliases, etc.). It does not normalize Unicode, rename files, trim the actual filename, or reinterpret the airfoil name as a path.
 
-Implements filename validation, filesystem operations, and delegation to `AirfoilIO`. It does not implement a second DAT parser.
+### Data flow and save protocol
 
-- **Filename rules:** `isFilenameValid()` rejects parent and absolute paths, forbidden characters, ASCII control characters, non-DAT extensions, and Windows device names. Extension and reserved-name matching fold ASCII case; the filesystem decides whether differently cased filenames collide.
-- **Load path:** Check the basename, confirm the corresponding path appears in the current listing, then pass it to `AirfoilIO::importDAT()`. Missing or excluded entries fail before parsing; file and geometry errors propagate from the importer.
-- **Save path:** Check that the destination does not exist, exclusively create a staging directory inside the library, and finish exporting there. Publish the complete DAT with `std::filesystem::create_hard_link()`. That operation fails if another save has already claimed the destination. Staging cleanup is attempted on both success and failure. There is no copy fallback or crash recovery.
-- **Remove path:** Read the final entry with `symlink_status()`, require a regular file, then remove it. Bad basenames throw `std::invalid_argument`; rejected targets and filesystem errors throw at runtime.
-- **Limits:** Listing costs one directory scan plus sorting; loading currently repeats that scan before parsing. These checks are not locks and do not guarantee safety against concurrent external path replacement. Save requires a filesystem that supports hard links.
+```text
+listAirfoils()
+  enumerate directory only -> ignore symlinks/non-regular files
+  -> validate basename -> sort full paths -> return
+
+loadAirfoil(filename, chord)
+  validate filename -> directory / filename -> exact match in fresh sorted list
+  -> AirfoilIO::importDAT(path, chord) -> validated Airfoil
+
+saveAirfoil(filename, airfoil)
+  validate filename -> symlink_status(destination) must be not_found
+  -> exclusively create .airfoil-tmp-<clock>-<counter>/ in library
+  -> exportDAT(temp/airfoil.dat, airfoil) -> close/check stream
+  -> create_hard_link(temp/airfoil.dat, destination)  // publish; no overwrite
+  -> remove temporary directory (best effort)
+
+removeAirfoil(filename)
+  validate filename -> symlink_status(path) must be regular
+  -> remove(path) -> throw if nothing was removed
+```
+
+- Listing is nonrecursive and uncached; files are sorted using the native path ordering. It checks type and filename, not contents, so corrupt or empty files may be listed and then rejected on load.
+- Loading compares full paths lexically using `std::ranges::find`, not filesystem identity or case-insensitive matching. Use the exact filename returned by `path.filename()`, even on a case-insensitive volume. Invalid chord validation occurs when the matched file is passed to `importDAT`.
+- Temporary directories are named using a steady-clock count and a process-wide atomic counter. Exclusive `create_directory` is what resolves collisions, not the clock alone. There are up to 64 attempts; an existing candidate or a file-exists error is retried. Other filesystem errors propagate.
+- The staging file is always named `airfoil.dat` inside its unique temporary directory. The final filename is supplied by the caller; the internal airfoil name remains in the DAT header.
+- Publication creates a second directory entry for the same file inode/file object after export has returned successfully. No second copy of the bytes is necessary. The hard-link operation fails if the destination already exists, including a competing save that won after the initial status check. Removing the staging link does not remove the final name.
+- On export or publication failure, cleanup is attempted and the original exception is rethrown. On success, cleanup is attempted after publication. Cleanup uses an error-code overload; errors are ignored, so residue is possible after cleanup failure or interruption. Temporary directories are not listed by `listAirfoils`.
+- A filesystem that supports creating hard links is required; there is no copy/rename fallback. Writing to a staging file avoids publishing partial output from a failed export, but it is not a crash-durable transaction: no filesystem sync or recovery journal is implemented.
+- Removal does not parse file contents; a malformed DAT can be removed. It normally rejects directories and symbolic links (even dangling links). Deletion is permanent at this API level; confirmation and undo belong to higher-level application workflows.
+
+### AirfoilLib exception contract
+
+| Operation | Failure | Exception |
+| --- | --- | --- |
+| Constructor | Empty directory path or existing non-directory | `std::invalid_argument` |
+| Constructor, enumeration and filesystem operations | OS/filesystem errors, such as inaccessible or missing parent | `std::filesystem::filesystem_error` (derived from `std::runtime_error`) |
+| Load, save, remove | Filename fails the lexical policy | `std::invalid_argument` |
+| Load | Filename not present in the eligible file list | `std::runtime_error` |
+| Load | Invalid chord, malformed DAT or invalid geometry | Propagates the corresponding `AirfoilIO::importDAT` exception |
+| Save | Destination already exists or status is unavailable; cannot allocate a unique temporary directory after 64 attempts | `std::runtime_error` |
+| Save | Invalid DAT name, write or hard-link failure | Propagates the export or filesystem exception after best-effort cleanup |
+| Remove | Entry not a regular file according to `symlink_status`, or `remove` returns false | `std::runtime_error` |
+
+Memory allocation and path encoding conversions can also throw. `getDirectory()` alone is `noexcept`; the other public methods can fail.
+
+### Concurrency and trust boundary
+
+Independent saves can compete, and on a filesystem with normal exclusive directory and hard-link creation semantics only one save can publish a given destination. Matching filename cases are determined by the filesystem at publication. The class does not lock the library against external edits, concurrent removals, root replacement, or changes by another process; a symlink/type check followed by opening or deleting a path is a time-of-check/time-of-use sequence. Use a trusted directory and coordinate incompatible operations. This is overwrite protection for ordinary application usage, not a sandbox for hostile filesystem actors.
+
+### File-by-file breakdown
+
+#### `airfoillib.h`
+
+Declares the explicit directory constructor, getter, listing, load, save and remove methods, plus the two private validation/staging helpers. Their contracts use the same DAT format as `AirfoilIO`.
+
+#### `airfoillib.cpp`
+
+Let $D$ be the number of directory entries, $F$ the number of eligible DAT files, $L$ the length of a filename, and $K$ the total number of surface vertices. These bounds describe algorithmic work, excluding variable-length path comparisons and OS latency.
+
+| Function | Responsibilities | Algorithmic cost |
+| --- | --- | --- |
+| `isFilenameValid` | Shared portable filename policy | $O(L)$ time and space |
+| `createTemporaryDirectory` | Exclusive staging allocation; bounded retries | At most 64 creation attempts |
+| Constructor | Absolute path and recursive directory creation | Depends on number of missing components and filesystem |
+| `getDirectory` | Borrowed reference to stored path | $O(1)$ |
+| `listAirfoils` | Filter immediate children, sort, return paths | $O(D+F\log F)$ path operations plus validation; $O(F)$ stored paths |
+| `loadAirfoil` | Refresh listing, linear lookup, DAT import | Listing cost plus $O(F+K^2)$ |
+| `saveAirfoil` | Validate, stage DAT, publish with a hard link and clean up | $O(L+K)$ plus filesystem calls |
+| `removeAirfoil` | Validate, inspect entry without following symlink, remove | $O(L)$ plus filesystem calls |
+
+See [library tests](../../../tests/io/README.md) for the covered behavior and [remaining limitations](../../../docs/technical-debt.md) for follow-up work.

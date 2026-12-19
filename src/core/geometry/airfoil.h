@@ -21,6 +21,8 @@ namespace airfoil::geometry {
     ///
     /// Class invariants, enforced by the constructor and setSurfaces():
     ///  - name is non-empty (whitespace-only names and embedded newlines are accepted).
+    ///    DAT export, including AirfoilLib saves, applies stricter display-name
+    ///    rules. A library filename is separate from this name.
     ///  - chordLength is finite and > 0.
     ///  - Each surface has >= 2 points, all coordinates are finite, and no two
     ///    consecutive points on one surface are exactly equal.

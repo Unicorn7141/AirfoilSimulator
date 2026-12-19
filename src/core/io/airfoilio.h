@@ -15,12 +15,16 @@ namespace airfoil::io {
     /// supplied separately and is not stored in the file. Lednicer-format files and
     /// comment lines are not supported.
     ///
+    /// This low-level API accepts explicit filesystem paths without a filename
+    /// policy. AirfoilLib uses the same parser/exporter and adds directory
+    /// discovery, validated DAT basenames and no-overwrite publication.
+    ///
     /// Exception split: file-system and parse failures throw std::runtime_error;
     /// geometry rejected by geometry::Airfoil propagates as std::invalid_argument.
     ///
     /// Thread safety: stateless, and numeric formatting uses the classic "C" locale
-    /// per stream. The separator check uses std::isspace with the active C locale. Concurrent calls on the same
-    /// path are not synchronized.
+    /// per stream. The separator check uses std::isspace with the active C locale.
+    /// Concurrent calls on the same underlying file are not synchronized.
     class AirfoilIO {
     public:
         /// @param filePath Existing regular file in Selig format.
@@ -41,6 +45,8 @@ namespace airfoil::io {
         /// importer trims names and snaps the LE; it does not preserve file bytes. Creates or
         /// truncates the file; parent directories are not created. The write is not
         /// atomic: a failure after opening can leave a truncated or partial file.
+        /// AirfoilLib::saveAirfoil calls this routine on a staging path instead
+        /// of the requested final destination.
         /// @throws std::invalid_argument if filePath is empty, or the name is
         ///         whitespace-only or contains '\r' or '\n' (checked before opening).
         /// @throws std::runtime_error if filePath is a directory, cannot be opened,

@@ -19,12 +19,21 @@ core/math      Vector2, Vector3, constants         (header-only, no deps)
    ▲
 core/geometry  Airfoil, NACA4                      (math)
    ▲
-core/io        AirfoilIO, AirfoilLib               (geometry; AirfoilLib delegates DAT parsing and writing to AirfoilIO)
+core/io        AirfoilIO, AirfoilLib               (geometry, filesystem)
+               AirfoilLib -> AirfoilIO             (single DAT format)
 
 main.cpp       Qt Widgets placeholder              (Qt6 only; links core but includes none of it)
 ```
 
-Core dependencies point down the stack, and none of `core/` depends on Qt. That matches the root README's design principle of a GUI-independent computational core. See the root README for the roadmap.
+Dependencies point toward the math and geometry foundations: geometry uses math, `AirfoilIO` serializes validated geometry, and `AirfoilLib` adds directory management around `AirfoilIO`. None of `core/` depends on Qt. The GUI target links the core, but its current placeholder does not instantiate the library.
+
+### File persistence
+
+- `AirfoilIO`: direct Selig DAT import/export at a caller-supplied path, including external files.
+- `AirfoilLib`: persistent directory with sorted discovery, filename validation, loading, no-overwrite saving, and removal. It delegates file serialization and parsing to `AirfoilIO` rather than duplicating that logic.
+- Both use the same normalized DAT format; the physical chord is provided at load time. A future GUI or configuration layer chooses the actual default library path.
+
+See [I/O contracts](core/io/README.md) for filesystem assumptions and [the roadmap](../README.md#features-and-roadmap) for planned features.
 
 ## Mathematical basis and formulas
 

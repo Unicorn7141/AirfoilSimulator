@@ -1,4 +1,4 @@
-# `tests/io` - DAT and Airfoil Library Tests
+# `tests/io` - DAT I/O and Airfoil Library Tests
 
 GoogleTest suites for [`src/core/io`](../../src/core/io/README.md).
 
@@ -6,12 +6,12 @@ GoogleTest suites for [`src/core/io`](../../src/core/io/README.md).
 
 | Item | Value |
 | --- | --- |
-| Files | `airfoilio_test.cpp`, `airfoillib_test.cpp` |
-| Suites | `AirfoilIOTest`, `AirfoilLibTest`, and parameterized invalid-filename tests |
-| Under test | `io::AirfoilIO` and `io::AirfoilLib`; some round-trip fixtures use `geometry::NACA4` |
+| Files | `airfoilio_test.cpp`, `airfoillib_test.cpp` (0 headers, 2 sources) |
+| Suites | `AirfoilIOTest`, `AirfoilLibTest`, `InvalidNames/InvalidLibraryFilenameTest` (parameterized) |
+| Under test | `io::AirfoilIO` and `io::AirfoilLib`; also uses `geometry::NACA4` and `geometry::Airfoil` to generate round-trip inputs |
 | Build and run | Same `AirfoilSimulator_tests` executable and CTest registration as [`tests/math`](../math/README.md) |
 
-### Fixture infrastructure
+### AirfoilIO fixture infrastructure
 
 - `AirfoilIOTest::SetUp` exclusively creates a fresh directory under `std::filesystem::temp_directory_path()`, named from a clock tick count plus an atomic sequence number, with up to 64 attempts. It never reuses or deletes an existing directory, so parallel CTest runs are safe. `TearDown` calls `remove_all` and reports cleanup errors.
 - `writeText` writes in binary mode, so CRLF and missing-final-newline fixtures stay byte-exact. `readText` reads in text mode.
@@ -45,18 +45,45 @@ The source comments mark the two strict-regression tests as deliberately not dis
 
 ### `airfoillib_test.cpp`
 
-| Group | What it verifies |
+Exercises the public API rather than exposing private helpers. The suite adds **111 CTest instances on Windows, 112 on non-Windows builds**: 67 or 68 ordinary fixture tests respectively, plus 44 parameterized invalid-filename cases. Each parameterized case verifies that load, save and remove all reject the supplied filename.
+
+#### Fixture infrastructure
+
+- `TemporaryDirectory` obtains a unique directory below `std::filesystem::temp_directory_path()` using exclusive creation, a steady-clock count, an atomic counter and up to 128 attempts. It never reuses or deletes a directory it did not create. Its destructor attempts recursive cleanup via an error-code overload.
+- `AirfoilLibTest` owns a distinct `library` subdirectory per test. It does not change the process working directory or touch the real application library.
+- `writeFile` and `readFile` use binary streams for independent, byte-exact fixtures, including malformed files and overwrite sentinels. `allEntries` inspects even temporary artifacts that the public listing intentionally hides.
+- `expectAirfoilEqual` compares the name, caller-supplied chord, exact coordinate values, point count, area, perimeter, maximum thickness and maximum camber.
+- The concurrency tests use a shared start gate and 12 asynchronous operations. One case requires all distinct-filename saves to succeed; the other requires exactly one successful publication of a contended filename and verifies the winner's complete geometry. Both check for unexpected temporary residue.
+
+| Group | Coverage |
 | --- | --- |
-| Directory and listing | Create and reopen directories; list sorted DAT paths; ignore nested directories and symlinks; reflect changes made by another instance. |
-| Name validation | Reject traversal, absolute paths, disallowed characters, and reserved device names; accept supported Unicode and similar non-reserved names. |
-| Load and round trip | Validate file content and supplied chord; preserve coordinates, including open trailing edges and distinct near-origin vertices. |
-| Save and remove | Preserve existing bytes, reject non-regular targets, clean up staging after a failed export, and remove only the selected regular DAT file. |
-| Concurrent saves | Different names can be saved concurrently; competing saves to one name leave one complete file without temporary residue. |
+| Constructor / getter | Missing and nested directory creation; preservation of existing files; empty path and non-directory rejection; blocked parent; relative to absolute path; stable reference; spaces and Unicode directory |
+| Listing | Empty library; case-insensitive extension; native path sorting; no recursion; directory and symlink filtering (file, dangling, directory); filename validation on POSIX; listing corrupt files without parsing; external changes; missing library directory |
+| Filename validation | 44 invalid names tested through load/save/remove; all ASCII control characters 0–31; reserved Windows device names, superscripts and extensions; absolute and traversal paths; Unicode and non-reserved lookalike names |
+| Loading | Independent Selig fixture; chord scaling without changing normalized coordinates; invalid chord, missing file, invalid syntax, empty file, invalid geometry, wrong file type and symlinks; reopening the library |
+| Saving | Requested filename vs. display name; standard DAT order and single LE; exact double precision; Unicode and mixed-case names; refusal to overwrite regular, empty or corrupt files, directories or symlinks; case-insensitive overwrite on applicable volumes; cleanup after invalid-name export failure; preserving another staging directory; missing parent |
+| Removal | Delete only selected entry; missing and repeated removal; invalid extension; empty/nonempty directories and symlinks rejected; malformed DATs removable; reuse a filename after removal |
+| Integration | NACA 0012, 2412 and 4415, both TE modes; distinct near-LE vertex; persistence across library objects and directory isolation; concurrent distinct/contended saves |
 
-Fixtures use isolated temporary directories. Symlink tests can skip when the platform does not permit symlink creation. The suite requires a temporary filesystem that supports hard links for its save tests.
+#### Environment-dependent skips
 
-Run the I/O groups alone:
+These are conditional `GTEST_SKIP()` calls, not disabled regressions:
+
+| Condition | Affected tests | Reason |
+| --- | ---: | --- |
+| Symbolic-link creation fails on the test volume | 10 | Three listing, two loading, two saving, three removal tests require creating file/dangling/directory links before checking that the library rejects them. Their skip messages include the OS error. |
+| No relative path can be computed | 1 | The working directory and temporary directory may be on different Windows drives; the fixture cannot exercise the relative-path case. |
+| Differently cased filenames are distinct on the actual volume | 1 | The case-insensitive overwrite test cannot exercise its intended collision on a case-sensitive filesystem. |
+| `_WIN32` defined | 1 omitted, not skipped | The POSIX fixture that creates filenames reserved on Windows is not compiled there. |
+
+On Windows, symlink creation may require Developer Mode and compatible runtime support or elevated permissions. To exercise the relative-path case, place the test process's temporary directory and working directory on the same drive (for example by selecting an existing temporary directory via the local test environment). Keep these machine-specific settings out of the repository. The test volume must support hard links for real saves; unsupported hard links are an actual limitation of the library, not automatically skipped.
+
+Latest reported result for the entire project, December 19, 2026: **341 tests discovered, 330 passed, 11 skipped, 0 failed** (Windows/MinGW in CLion). The visible skipped test groups are consistent with unavailable relative-path and symlink fixtures; the complete skip messages are needed to confirm each reason. A skip does not verify the corresponding behavior.
+
+Run the I/O groups after building, from the project root (adjust build directory):
 
 ```powershell
 ctest --test-dir cmake-build-testing -R "AirfoilIOTest|AirfoilLibTest|InvalidLibraryFilenameTest" --output-on-failure
 ```
+
+Permission failures, deterministic staging/publication failure injection, cleanup failure, process interruption, and hostile concurrent path replacement are not exhaustively simulated by this suite. See [technical debt](../../docs/technical-debt.md) for those follow-up cases.

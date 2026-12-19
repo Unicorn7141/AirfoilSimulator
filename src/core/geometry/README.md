@@ -10,7 +10,7 @@ The validated 2D airfoil representation and the NACA four-digit section generato
 | Namespace | `airfoil::geometry` |
 | Files | `airfoil.h`, `airfoil.cpp`, `naca4.h`, `naca4.cpp` (2 headers, 2 sources) |
 | Project dependencies | `core/math/vector2.h` (both), `core/math/constants.h` (`naca4.cpp`) |
-| Used by | `core/io/airfoilio.*`, `core/io/airfoillib.*`, and the geometry and I/O tests |
+| Used by | `core/io/airfoilio.*`, `core/io/airfoillib.*`, `tests/geometry/*`, `tests/io/airfoilio_test.cpp`, `tests/io/airfoillib_test.cpp` |
 | Build | Part of the `AirfoilSimulator_core` static library; include root is `src/` (so includes read `"core/..."`) |
 | Tests | [Geometry tests](../../../tests/geometry/README.md) and [IO tests](../../../tests/io/README.md) |
 
@@ -26,10 +26,13 @@ NACA4::generate ──► parseDesignation ──► {m, p, t}
 Airfoil(name, chord, upper, lower) ──► areSurfacesValid (throws on failure)
         │
         ├──► getters / thickness / camber / area / perimeter   (chord-scaled)
-        └──► io::AirfoilIO::exportDAT                           (normalized)
+        ├──► io::AirfoilIO::exportDAT                           (direct normalized export)
+        └──► io::AirfoilLib::saveAirfoil -> exportDAT           (library, no overwrite)
 ```
 
 `Airfoil` is a value type. It owns `std::string name`, `double chordLength` and two `std::vector<Vector2>` surfaces, and it is copyable and movable with the implicit special members. Surfaces are always copied in, by the constructor and by `setSurfaces`. Surface getters return references to the vectors owned by the object. References to their elements and iterators may be invalidated when surfaces are replaced.
+
+The library stores the same normalized coordinates used by direct DAT export. Loading a stored file reconstructs an `Airfoil` through the validated constructor, with a new caller-supplied physical chord. The library filename is independent of the internal display name. A non-empty `Airfoil` name is not necessarily exportable: DAT export rejects whitespace-only and multiline names; import trims surrounding whitespace. See [I/O contracts](../io/README.md) for details.
 
 ### `Airfoil` class invariants
 
@@ -181,4 +184,3 @@ The `getPointCount()` result counts the shared LE twice, and a closed TE twice. 
 | `generate` | none | `Airfoil` named `"NACA " + designation` | $O(N)$ sampling plus $O(N^2)$ validation | `invalid_argument` (chord, $N < 3$, designation); `length_error` or `bad_alloc` for a huge $N$ |
 
 Valid examples: `0012`, `2412`, `4415`. Rejected: `""`, `241`, `24125`, `24A2`, `2400` (zero thickness), `2012` (camber without position), `0412` (position without camber).
-

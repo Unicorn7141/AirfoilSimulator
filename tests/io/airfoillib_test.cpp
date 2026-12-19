@@ -1,6 +1,11 @@
 ///
 /// Created by Harel on 19/12/2026
 ///
+/// Public-API filesystem, regression and integration tests for AirfoilLib.
+/// Each fixture creates an isolated directory below the OS temp directory.
+/// Conditional skips describe unavailable filesystem capabilities, not passing
+/// assertions; no test uses the application's actual library directory.
+///
 
 #include <gtest/gtest.h>
 
@@ -81,6 +86,7 @@ namespace {
         TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
 
         ~TemporaryDirectory() {
+            // Best-effort teardown of only the directory this fixture created.
             std::error_code ec;
             fs::remove_all(directory, ec);
         }
@@ -208,6 +214,8 @@ namespace {
 
     TEST_F(AirfoilLibTest, ConstructorConvertsRelativePathToAbsolute) {
         std::error_code ec;
+        // A relative path cannot cross Windows volume roots. Do not change the
+        // process working directory just to force this fixture to run.
         const auto relative = fs::relative(directory, fs::current_path(), ec);
         if (ec || relative.empty() || relative.is_absolute())
             GTEST_SKIP() << "No relative path from the current drive to the temporary directory";
@@ -910,6 +918,8 @@ namespace {
             }
         }
 
+        // A successful writer must leave one complete profile, not merely
+        // a file with the expected name. Verify the winning candidate's data.
         ASSERT_EQ(successes, 1) << "Exactly one writer must win; overwriting is forbidden";
         expectAirfoilEqual(lib.loadAirfoil("contended.dat", chord),
                            makeDiamond("Candidate " + std::to_string(winner),

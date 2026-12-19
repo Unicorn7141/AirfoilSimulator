@@ -23,7 +23,8 @@ namespace airfoil::io {
             throw std::invalid_argument("AirfoilIO: chord length must be finite and greater than zero");
 
         /// An empty path reports "does not exist". These checks are advisory (the file
-        /// can change before it is opened); is_open() below is the authoritative check.
+        /// can change before it is opened); is_open() checks that the stream opened,
+        /// not that the earlier type check is still current.
         if (!std::filesystem::exists(filePath))
             throw std::runtime_error("AirfoilIO: file does not exist");
 
@@ -145,6 +146,8 @@ namespace airfoil::io {
         if (name.find_first_not_of(" \t\r\n") == std::string::npos || name.find_first_of("\r\n") != std::string::npos)
             throw std::invalid_argument("AirfoilIO: invalid airfoil name");
 
+        // Direct export creates or truncates this path. AirfoilLib supplies a
+        // unique staging file here, then separately publishes the final name.
         std::ofstream file(filePath);
         if (!file.is_open())
             throw std::runtime_error("AirfoilIO: could not open output file");

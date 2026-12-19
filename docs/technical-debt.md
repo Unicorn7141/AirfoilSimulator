@@ -1,15 +1,30 @@
 # Technical debt and follow-up work
 
-This is a living list of known limitations and suggested improvements, not a list of implemented features. The initial audit reviewed commit `2fa5356` (DAT import/export); the subsequent documentation review confirmed the code behavior where noted below. The directory-backed library now exists. The items below describe what remains.
+This is a living list of known limitations and suggested improvements, not a list of implemented features. The initial audit covered DAT import/export; the current revision reflects the completed directory-based `AirfoilLib` implementation. The application still has no automatic default library location or graphical library workflow.
 
-## Airfoil library follow-up
+## Persistent library milestone
+
+The following items are implemented in the core:
+
+- A caller-selected directory, created if missing, with nonrecursive sorted DAT discovery.
+- Shared portable filename validation (including paths, control characters and reserved device names), and distinct display names vs. filenames.
+- No-overwrite saves using exclusive staging-directory creation, checked DAT export, hard-link publication and best-effort cleanup.
+- Loading through the existing parser and validated geometry constructor; removing regular DAT entries without intentionally following or deleting symbolic links.
+- Filesystem and integration tests covering invalid filenames, overwrite protection, DAT round trips, export-failure cleanup, removal and concurrent saves. The reported Windows run had 330 passing, 11 skipped and no failed tests.
+
+### Remaining filesystem and persistence work
 
 | Item | Priority | Current behavior and proposed follow-up |
 | --- | --- | --- |
-| Consistent display names | High | `Airfoil` only rejects an empty name; DAT export rejects blank or multiline names, and import trims surrounding whitespace. Define and test a shared display-name policy. The library already keeps filenames separate and validates basenames for traversal, reserved names and collisions. |
-| Safe saves | High | `exportDAT` truncates an existing destination before writing and can leave a partial file if the write fails. `AirfoilLib` already stages a complete export and publishes with a no-overwrite hard link. Explicit replacement, crash recovery, cleanup errors, and filesystems without hard-link support remain unaddressed. Validate on the target Windows filesystem. |
-| Filesystem validation | Medium | Import's preliminary file checks can race with open. The library excludes symlink entries in its scan and checks destination types, but neither a scan nor a path check prevents unrelated processes from replacing paths before use. Directory creation does not guarantee later accessibility. |
-| Exception policy | Low | Import treats an empty path as a missing file; export treats it as an invalid argument. Preserve the currently tested contracts until a deliberate API-wide decision is made. |
+| Default library directory and GUI | High | `AirfoilLib` takes a caller-supplied path; no app-wide default, setting, file picker, overwrite confirmation or removal confirmation is implemented. Choose a per-user writable location at the application layer, then call the core. |
+| Consistent display names | Medium | `Airfoil` only rejects an empty name; DAT export rejects blank or multiline names, and import trims surrounding whitespace. The filename is independent of the display name. Define a shared name policy if faithful display-name round trips become a requirement. |
+| Filesystem validation / trust boundary | Medium | Library filename validation is lexical; the root is absolute rather than canonical, and type checks and subsequent open/remove operations can race with outside edits. Loading enumerates before opening, and removal's check and delete are separate. Use a trusted directory; coordinate concurrent mutation or design stronger platform-specific handling if untrusted folders must be supported. |
+| Hard-link support | Medium | Saving needs hard links on the library volume. There is no fallback or user-facing compatibility diagnostic. Test representative filesystems and retain no-overwrite semantics if introducing an alternative. |
+| Temporary residue and crash durability | Medium | Cleanup errors are ignored; interruption before or after publication can leave staging directories. There is no startup recovery policy or durable flush/journal. Do not indiscriminately delete staging-looking directories; another save may own one. Decide whether to surface cleanup errors and introduce safe recovery later. |
+| Explicit replacement or rename | Low | The library has no overwrite/update or rename operation. Existing destinations are refused. Direct `AirfoilIO::exportDAT` can truncate and leave a partial file on failure; it is not a substitute for a safe library replacement workflow. |
+| Filename identity and filesystem aliases | Low | Load uses exact path equality against the current listing, even on case-insensitive volumes. Save relies on filesystem collision rules. Unicode normalization, path aliases and length/encoding restrictions are not handled beyond the current lexical checks. Use names returned by listings, and define any stronger filename identity policy deliberately. |
+| Stored metadata | Low | DAT intentionally stores normalized coordinates and display name, not chord, generation parameters or other application state. Keep the single format unless a separate persistence requirement is explicitly introduced. |
+| Exception policy | Low | DAT import treats an empty path as a missing file; direct export and library filename checks treat invalid names/paths as invalid arguments. Filesystem exceptions can propagate. Preserve tested contracts until an API-wide error policy is chosen. |
 
 ## Mathematical and geometry correctness
 
@@ -54,7 +69,7 @@ The maximum-magnitude contract cannot be established for all accepted profiles b
 - LE identification and TE midpoint validation currently share the numerical value 1e-9 but represent distinct geometric decisions. Consider named constants with separately documented meanings rather than assuming the tolerances must always match.
 - The NACA cosine loop converts the sample index to double implicitly; a clear explicit cast can address a conversion warning.
 - Consider making the stateless `AirfoilIO` non-instantiable and marking `importDAT` as `[[nodiscard]]` for API consistency. Parameter naming is a style preference, not a correctness defect.
-- Test gaps include extreme magnitudes, one-sided camber limits, representative high-camber sections, Unicode/BOM files, name policy, and failure-safe library saves.
+- Remaining test gaps include extreme magnitudes, one-sided camber limits, representative high-camber sections, BOM handling and the display-name policy. Library tests now cover Unicode filenames, no-overwrite publication, export-failure cleanup and competing saves; additional cases should target controlled filesystem failures during hard-link publication, cleanup failure, process interruption, hostile path mutation and platform/volume compatibility. The skipped symlink and relative-path scenarios need a suitable test environment before being counted as verified.
 - GUI builds default to ON by design. Core-only testing uses the explicit CMake options documented in the root README; no default change is required.
 
-Keep the root README's test status tied to an actual verified run. Keep benchmark results, test-count snapshots and issue-triage notes separate from the stable API contracts. The initial duplicate header preamble was removed as a harmless cleanup during the documentation revision.
+Keep the root README's test status tied to a reported or verified run and distinguish skips from passes. Keep benchmark results, test-count snapshots and issue-triage notes separate from stable API contracts.

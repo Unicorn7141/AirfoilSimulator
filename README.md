@@ -4,7 +4,7 @@ A C++20 desktop application under development for designing airfoils, analyzing 
 
 The project aims to connect mathematical airfoil geometry, aerodynamic simulation, and physical experimentation in a single application. Its computational core is independent of Qt so that numerical algorithms can be tested and developed separately from the graphical interface.
 
-**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, a directory-backed airfoil library, and unit-testing infrastructure are implemented. A default storage location, aerodynamic analysis, interactive visualization, and wing export are planned features.
+**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, directory-based airfoil library, and unit-testing infrastructure are implemented. The core can now generate, import, save, list, reopen, and remove airfoil profiles. Automatic selection of a default storage location, mesh generation, aerodynamic analysis, interactive visualization, and wing export remain planned.
 
 ## Features and roadmap
 
@@ -18,9 +18,9 @@ The project aims to connect mathematical airfoil geometry, aerodynamic simulatio
 - [x] Unit tests for airfoil geometry and NACA four-digit generation
 - [x] Airfoil coordinate file (`.dat`) import and export with geometry validation and round-trip coordinate precision
 - [x] Unit tests for DAT import and export
-- [x] Directory-backed airfoil library: list, load, save without overwriting, and remove DAT entries
-- [x] Unit tests for airfoil library operations and concurrent saves
-- [ ] Default library storage directory and graphical library controls
+- [x] Directory-based airfoil library: create, list, load, save without overwriting, and remove normalized DAT profiles
+- [x] Library filename validation, staged saves, and filesystem/integration tests
+- [ ] Application-managed default storage directory and graphical library browser
 - [ ] Three-dimensional wing geometry and mesh generation
 - [ ] Flow conditions and aerodynamic analysis
 - [ ] Pressure, velocity, and airflow visualization
@@ -83,6 +83,7 @@ AirfoilSimulator/
 │       └── airfoillib_test.cpp
 ├── resources/
 └── docs/
+    └── technical-debt.md
 ```
 
 Empty directories may not appear in a Git checkout until files are added to them.
@@ -108,7 +109,7 @@ Example airfoil
 - The importer validates the file, coordinate syntax, finite values, leading-edge location, and airfoil geometry. An exact origin is preferred; a unique point within the leading-edge tolerance may be snapped to the origin.
 - Scientific notation, tabs, and blank coordinate lines are accepted. Numbers use a decimal point regardless of the user's locale.
 - Coordinates remain normalized to the chord. The physical chord length is supplied on import; it is not stored in the DAT file.
-- Export preserves double-precision coordinate values using `max_digits10`, and replaces an existing destination file.
+- Direct export preserves double-precision coordinate values using `max_digits10`. It creates or truncates the destination and does not provide failure-atomic replacement. Use the library API for no-overwrite saves.
 
 Example using the core API:
 
@@ -123,26 +124,46 @@ The example uses a chord length of 0.2 in the desired length unit (for example, 
 
 ## Airfoil library
 
-Use `airfoil::io::AirfoilLib` to manage DAT files within a directory you choose. The constructor creates missing directories; there is no built-in default or GUI library yet.
+`airfoil::io::AirfoilLib` manages a caller-selected directory of the same Selig-style `.dat` files used by direct import and export. There is no separate proprietary file format or database.
+
+- The directory is resolved to an absolute path and missing directories are created.
+- Listing returns sorted absolute paths to eligible regular DAT files directly inside the directory; extensions are case-insensitive, symbolic links and subdirectories are excluded, and content is validated when loading.
+- Load, save, and remove accept a **filename**, not an absolute path or a nested path. A filename is separate from the airfoil's internal display name. Files are opened using the name returned by the listing.
+- Saving exports to a uniquely created temporary subdirectory, then publishes the complete file using a hard link to the requested name. Existing destinations are never intentionally overwritten, even if competing saves target the same filename. Hard-link support on the library filesystem is required.
+- Removal deletes the selected regular DAT file, not directories or symbolic links. There is no recycle bin or undo in the core API.
+- The physical chord remains a caller-supplied parameter on load. The saved DAT contains normalized geometry and a display name only.
+
+Example using generated geometry and the library API:
 
 ```cpp
 #include "core/geometry/naca4.h"
 #include "core/io/airfoillib.h"
 
-airfoil::io::AirfoilLib library("my-airfoils");
-const auto foil = airfoil::geometry::NACA4::generate("2412", 0.2);
-library.saveAirfoil("naca2412.dat", foil); // Fails if this entry already exists.
-const auto loaded = library.loadAirfoil("naca2412.dat", 0.2);
+void libraryExample() {
+    const airfoil::io::AirfoilLib library("airfoils");
+    const auto foil = airfoil::geometry::NACA4::generate("2412", 0.2);
+
+    // Requires the destination filename not to exist.
+    library.saveAirfoil("NACA2412.dat", foil);
+
+    for (const auto& path : library.listAirfoils()) {
+        const auto saved = library.loadAirfoil(path.filename(), 0.2);
+        // Use saved geometry here.
+    }
+
+    // Explicit deletion, if requested by the user:
+    // library.removeAirfoil("NACA2412.dat");
+}
 ```
 
-Library operations accept a DAT basename, not an absolute path or subdirectory. Listing returns sorted paths without scanning file contents or following file symlinks. Library saves require filesystem hard-link support and never intentionally replace an existing entry. Unlike `AirfoilLib::saveAirfoil`, direct `AirfoilIO::exportDAT` **does** overwrite.
+To add an external DAT file to the library, import it with `AirfoilIO::importDAT` and then call `saveAirfoil` with the desired library filename. The library directory is supplied by the caller; an application-wide default and GUI workflow are not implemented yet. See [I/O contracts and known limitations](src/core/io/README.md) before integrating the API into the interface.
 
 ## Developer documentation
 
 - [Source architecture](src/README.md)
 - [Mathematical utilities](src/core/math/README.md)
 - [Airfoil geometry and NACA formulas](src/core/geometry/README.md)
-- [DAT format and library contracts](src/core/io/README.md), including [`airfoillib.h` API](src/core/io/README.md#airfoillibh) and [`airfoillib.cpp` implementation](src/core/io/README.md#airfoillibcpp)
+- [DAT format, file I/O and airfoil library contracts](src/core/io/README.md), including [the library API](src/core/io/README.md#airfoillibh) and [implementation details](src/core/io/README.md#airfoillibcpp)
 - Test coverage: [math](tests/math/README.md), [geometry](tests/geometry/README.md), and [I/O](tests/io/README.md)
 - [Technical debt and known limitations](docs/technical-debt.md)
 
@@ -197,9 +218,9 @@ Local IDE settings and machine-specific CMake user presets are intentionally exc
 
 ## Testing status
 
-Latest verified test run: **December 19, 2026** — **342 discovered: 341 passed, 1 skipped, 0 failed** (Linux, GCC 14.2, GoogleTest 1.17.0, Qt-independent core). The skipped test requires a case-insensitive volume.
+Latest reported Windows/MinGW CTest run: **December 19, 2026** — **330 passed, 11 skipped, 0 failed (341 tests discovered)**. Reported from CLion for the current library milestone; skipped tests are not counted as passed.
 
-| Test suite | Tests |
+| Test suite | Windows test instances |
 | --- | ---: |
 | Mathematical constants and angle conversions | 21 |
 | Vector2 | 36 |
@@ -207,10 +228,14 @@ Latest verified test run: **December 19, 2026** — **342 discovered: 341 passed
 | Airfoil geometry | 58 |
 | NACA four-digit generation | 8 |
 | AirfoilIO | 58 |
-| AirfoilLib (including 44 parameterized filename cases) | 112 |
-| **Total discovered** | **342** |
+| AirfoilLib (including parameterized filename cases) | 111 |
+| **Total** | **341** |
 
-The DAT integration tests cover malformed files, filesystem errors, coordinate ordering, open and closed trailing edges, near-origin handling, locale independence, precision, and repeated import/export round trips. Library coverage includes validation, no-overwrite saves, and concurrent saves. These tests verify the covered mathematical, geometric, and file I/O behavior; they do not establish aerodynamic accuracy or validate future simulation features.
+The DAT integration tests cover malformed files, filesystem errors, coordinate ordering, open and closed trailing edges, near-origin handling, locale independence, precision, and repeated import/export round trips. The library tests cover directory creation, filename validation, discovery, reading, no-overwrite saves, failed-export cleanup, deletion, isolation, NACA round trips, and concurrent saves.
+
+One extra POSIX-only filename-filtering test brings the source-level total to 342 on non-Windows builds. The earlier Linux run recorded in the repository documentation reported 341 passed, 1 skipped and 0 failed out of 342 discovered tests (GCC 14.2, GoogleTest 1.17.0). Some library tests conditionally skip when the test volume lacks the necessary symbolic-link capability, when no relative path between the working and temporary directories is available, or when the case-insensitive overwrite condition does not apply. See the [I/O tests](tests/io/README.md) for details. The full CLion skip messages are required to confirm individual reasons for the reported run.
+
+These tests verify covered mathematical, geometric, and file I/O behavior; they do not establish aerodynamic accuracy, prove race-free behavior in an untrusted directory, or validate future simulation features.
 
 ## Design principles
 
