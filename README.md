@@ -4,7 +4,7 @@ A C++20 desktop application under development for designing airfoils, analyzing 
 
 The project aims to connect mathematical airfoil geometry, aerodynamic simulation, and physical experimentation in a single application. Its computational core is independent of Qt so that numerical algorithms can be tested and developed separately from the graphical interface.
 
-**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, and unit-testing infrastructure are operational. Airfoil file import/export, aerodynamic analysis, interactive visualization, and wing export are planned features.
+**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, and unit-testing infrastructure are operational. Airfoil library management, aerodynamic analysis, interactive visualization, and wing export are planned features.
 
 ## Features and roadmap
 
@@ -16,7 +16,9 @@ The project aims to connect mathematical airfoil geometry, aerodynamic simulatio
 - [x] Generic airfoil geometry and geometric properties
 - [x] NACA four-digit airfoil generation with cosine spacing and open or closed trailing edges
 - [x] Unit tests for airfoil geometry and NACA four-digit generation
-- [ ] Airfoil coordinate file (.dat) import and export
+- [x] Airfoil coordinate file (`.dat`) import and export with geometry validation and round-trip coordinate precision
+- [x] Unit tests for DAT import and export
+- [ ] Airfoil library management and a default storage directory
 - [ ] Three-dimensional wing geometry and mesh generation
 - [ ] Flow conditions and aerodynamic analysis
 - [ ] Pressure, velocity, and airflow visualization
@@ -56,7 +58,9 @@ AirfoilSimulator/
 │       │   ├── airfoil.cpp
 │       │   ├── naca4.h
 │       │   └── naca4.cpp
-│       ├── io/             # Planned
+│       ├── io/
+│       │   ├── airfoilio.h
+│       │   └── airfoilio.cpp
 │       ├── mesh/           # Planned
 │       ├── aerodynamics/   # Planned
 │       ├── simulation/     # Planned
@@ -67,14 +71,50 @@ AirfoilSimulator/
 │   │   ├── constants_test.cpp
 │   │   ├── vector2_test.cpp
 │   │   └── vector3_test.cpp
-│   └── geometry/
-│       ├── airfoil_test.cpp
-│       └── naca4_test.cpp
+│   ├── geometry/
+│   │   ├── airfoil_test.cpp
+│   │   └── naca4_test.cpp
+│   └── io/
+│       └── airfoilio_test.cpp
 ├── resources/
 └── docs/
 ```
 
 Empty directories may not appear in a Git checkout until files are added to them.
+
+## Airfoil file import and export
+
+The core exposes `airfoil::io::AirfoilIO` for reading and writing Selig-style DAT coordinate files without Qt.
+
+A supported file starts with the airfoil name, followed by whitespace-separated normalized `x y` coordinate pairs in this order: upper trailing edge → leading edge → lower trailing edge.
+
+For example:
+
+```text
+Example airfoil
+1.0 0.0
+0.5 0.06
+0.0 0.0
+0.5 -0.06
+1.0 0.0
+```
+
+- Open and closed trailing edges are supported.
+- The importer validates the file, coordinate syntax, finite values, leading-edge location, and airfoil geometry. An exact origin is preferred; a unique point within the leading-edge tolerance may be snapped to the origin.
+- Scientific notation, tabs, and blank coordinate lines are accepted. Numbers use a decimal point regardless of the user's locale.
+- Coordinates remain normalized to the chord. The physical chord length is supplied on import; it is not stored in the DAT file.
+- Export preserves double-precision coordinate values using `max_digits10`, and replaces an existing destination file.
+
+Example using the core API:
+
+```cpp
+#include "core/io/airfoilio.h"
+
+const auto foil = airfoil::io::AirfoilIO::importDAT("example.dat", 0.2);
+airfoil::io::AirfoilIO::exportDAT("copy.dat", foil);
+```
+
+The example uses a chord length of 0.2 in the desired length unit (for example, meters). Other DAT layouts, such as Lednicer-style files, and automatic normalization of arbitrary coordinates are not currently supported.
 
 ## Getting started
 
@@ -127,9 +167,19 @@ Local IDE settings and machine-specific CMake user presets are intentionally exc
 
 ## Testing status
 
-Latest reported local test run: **December 18, 2026** — all tests passed, including the airfoil geometry and NACA four-digit suites.
+Latest verified test run: **December 19, 2026** — **230/230 tests passed** (Linux, GCC 14.2, GoogleTest 1.17.0, Qt-independent core).
 
-The current suite covers mathematical constants, angle conversions, vector arithmetic, exception handling, dot and cross products, normalization, angular calculations, and 2D and 3D rotation invariants. The geometry suites additionally exercise airfoil properties, input validation, and NACA four-digit generation. These tests verify the covered mathematical and geometric behavior; they do not establish aerodynamic accuracy or validate future simulation features.
+| Test suite | Tests |
+| --- | ---: |
+| Mathematical constants and angle conversions | 21 |
+| Vector2 | 36 |
+| Vector3 | 49 |
+| Airfoil geometry | 58 |
+| NACA four-digit generation | 8 |
+| AirfoilIO | 58 |
+| **Total** | **230** |
+
+The DAT integration tests cover malformed files, filesystem errors, coordinate ordering, open and closed trailing edges, near-origin handling, locale independence, precision, and repeated import/export round trips. These tests verify the covered mathematical, geometric, and file I/O behavior; they do not establish aerodynamic accuracy or validate future simulation features.
 
 ## Design principles
 
