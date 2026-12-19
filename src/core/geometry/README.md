@@ -77,7 +77,7 @@ For segments $[\mathbf a,\mathbf b]$ and $[\mathbf c,\mathbf d]$, the orientatio
 
 $$o_1 = (\mathbf b-\mathbf a)\times(\mathbf c-\mathbf a),\ o_2 = (\mathbf b-\mathbf a)\times(\mathbf d-\mathbf a),\ o_3 = (\mathbf d-\mathbf c)\times(\mathbf a-\mathbf c),\ o_4 = (\mathbf d-\mathbf c)\times(\mathbf b-\mathbf c)$$
 
-The segments properly cross when $\operatorname{sign} o_1 = -\operatorname{sign} o_2 \ne 0$ and $\operatorname{sign} o_3 = -\operatorname{sign} o_4 \ne 0$. They touch when some $o_k = 0$ and the corresponding endpoint lies in the other segment's bounding box. Edges that share a vertex are checked only for collinear overlap (backtracking). All non-adjacent edge pairs are tested, which costs $O(N^2)$.
+The segments properly cross when $o_1 o_2 < 0$ and $o_3 o_4 < 0$. They touch when some $o_k = 0$ and the corresponding endpoint lies in the other segment's bounding box. Edges that share a vertex are checked only for collinear overlap (backtracking). All non-adjacent edge pairs are tested, which costs $O(N^2)$.
 
 ### Vertical envelope, thickness and camber
 
@@ -178,3 +178,4 @@ The `getPointCount()` result counts the shared LE twice, and a closed TE twice. 
 | `generate` | none | `Airfoil` named `"NACA " + designation` | $O(N)$ sampling plus $O(N^2)$ validation | `invalid_argument` (chord, $N < 3$, designation); `length_error` or `bad_alloc` for a huge $N$ |
 
 Valid examples: `0012`, `2412`, `4415`. Rejected: `""`, `241`, `24125`, `24A2`, `2400` (zero thickness), `2012` (camber without position), `0412` (position without camber).
+
