@@ -27,6 +27,7 @@ add_executable(AirfoilSimulator_tests
         geometry/naca4_test.cpp
         io/airfoilio_test.cpp
         io/airfoillib_test.cpp
+        geometry/wing_test.cpp
 )
 
 target_link_libraries(AirfoilSimulator_tests PRIVATE

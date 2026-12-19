@@ -38,6 +38,8 @@ add_library(AirfoilSimulator_core STATIC
         src/core/io/airfoilio.h
         src/core/io/airfoillib.cpp
         src/core/io/airfoillib.h
+        src/core/geometry/wing.cpp
+        src/core/geometry/wing.h
 )
 
 target_include_directories(AirfoilSimulator_core PUBLIC
