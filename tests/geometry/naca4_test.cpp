@@ -1,3 +1,6 @@
+// Unit tests for geometry::NACA4: designation rules, argument validation, cosine
+// spacing, symmetry of 00xx sections, 2412 camber recovery, open-TE gap, and scaling.
+
 #include <gtest/gtest.h>
 
 #include <cmath>

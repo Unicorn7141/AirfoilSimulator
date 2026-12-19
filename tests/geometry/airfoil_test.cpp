@@ -2,6 +2,10 @@
 // Created by Harel on 17/12/2026.
 //
 
+// Unit tests for geometry::Airfoil using hand-computable piecewise-linear profiles
+// (diamond, triangle, tilted TE): invariant enforcement, setter exception safety,
+// vertical-envelope thickness and camber, area, perimeter, and chord scaling.
+
 #include <gtest/gtest.h>
 #include "core/geometry/airfoil.h"
 

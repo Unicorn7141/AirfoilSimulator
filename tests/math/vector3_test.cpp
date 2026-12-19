@@ -1,6 +1,9 @@
-//
-// Created by Harel on 16/12/2026.
-//
+///
+/// Created by Harel on 16/12/2026.
+///
+/// Unit tests for core/math/vector3.h: arithmetic, right-handed cross products,
+/// angles, principal-axis rotations, and Rodrigues arbitrary-axis rotation invariants.
+
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -24,7 +27,7 @@ namespace {
     }
 }
 
-// Verify constexpr arithmetic.
+/// Verify constexpr arithmetic.
 static_assert(
     Vector3{1.0, 2.0, 3.0} + Vector3{4.0, 5.0, 6.0}
     == Vector3{5.0, 7.0, 9.0}

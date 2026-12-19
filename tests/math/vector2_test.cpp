@@ -1,6 +1,9 @@
-//
-// Created by Harel on 16/12/2026.
-//
+///
+/// Created by Harel on 16/12/2026.
+///
+
+/// Unit tests for core/math/vector2.h: arithmetic, zero-division and zero-vector
+/// exceptions, dot/cross products, polar and relative angles, and rotation invariants.
 
 #include <gtest/gtest.h>
 
@@ -24,7 +27,7 @@ namespace {
     }
 }
 
-// Verify constexpr arithmetic.
+/// Verify constexpr arithmetic.
 static_assert(
     Vector2{1.0, 2.0} + Vector2{3.0, 4.0}
     == Vector2{4.0, 6.0}

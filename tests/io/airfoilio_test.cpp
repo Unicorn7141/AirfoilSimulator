@@ -1,6 +1,10 @@
-//
-// Created by Harel on 19/12/2026.
-//
+///
+/// Created by Harel on 19/12/2026.
+///
+
+/// Unit tests for io::AirfoilIO: Selig import/export against independent fixtures,
+/// strict row parsing, LE detection rules, locale independence, exact double round
+/// trips, and error paths. Each test runs in its own exclusive temporary directory.
 
 #include <gtest/gtest.h>
 
@@ -31,8 +35,8 @@ namespace {
 
     constexpr double chord = 0.2;
 
-    // Independent reference: a diamond with diagonals 1.0 and 0.12.
-    // File order is upper TE -> LE -> lower TE.
+    /// Independent reference: a diamond with diagonals 1.0 and 0.12.
+    /// File order is upper TE -> LE -> lower TE.
     constexpr std::string_view diamondDAT =
         "Reference diamond\n"
         "1 0\n"
@@ -55,7 +59,7 @@ namespace {
 
         for (std::size_t i = 0; i < expected.size(); ++i) {
             SCOPED_TRACE(i);
-            // Exact equality: the DAT representation must round-trip doubles.
+            /// Exact equality: the DAT representation must round-trip doubles.
             EXPECT_EQ(actual[i].x, expected[i].x);
             EXPECT_EQ(actual[i].y, expected[i].y);
         }
@@ -85,14 +89,14 @@ namespace {
         }
     }
 
-    // Force a decimal comma without depending on an installed system locale.
+    /// Force a decimal comma without depending on an installed system locale.
     class CommaDecimalPoint final : public std::numpunct<char> {
     protected:
         char do_decimal_point() const override { return ','; }
     };
 
-    // Changing the global C++ locale is scoped to the one locale test.
-    // It is restored even when a GoogleTest assertion returns early.
+    /// Changing the global C++ locale is scoped to the one locale test.
+    /// It is restored even when a GoogleTest assertion returns early.
     class ScopedCommaLocale {
         std::locale original;
 
@@ -112,8 +116,8 @@ namespace {
         fs::path directory;
 
         void SetUp() override {
-            // Exclusively create a new directory. Never reuse or remove a
-            // pre-existing directory, even when tests execute in parallel.
+            /// Exclusively create a new directory. Never reuse or remove a
+            /// pre-existing directory, even when tests execute in parallel.
             static std::atomic<unsigned long long> sequence{0};
             const auto base = fs::temp_directory_path();
             const auto ticks = std::chrono::high_resolution_clock::now()
@@ -130,7 +134,7 @@ namespace {
                     return;
                 }
 
-                // On a collision, retry without touching the existing path.
+                /// On a collision, retry without touching the existing path.
                 if (error && error != std::errc::file_exists)
                     FAIL() << "Cannot create test directory: " << error.message();
             }
@@ -148,7 +152,7 @@ namespace {
         fs::path writeText(std::string_view contents,
                            const fs::path& filename = "input.dat") const {
             const auto path = directory / filename;
-            // Binary mode keeps deliberately supplied CRLF and EOF fixtures exact.
+            /// Binary mode keeps deliberately supplied CRLF and EOF fixtures exact.
             std::ofstream file(path, std::ios::binary | std::ios::trunc);
             if (!file.is_open())
                 throw std::runtime_error("Test fixture: cannot create input file");
@@ -160,7 +164,7 @@ namespace {
         }
 
         std::string readText(const fs::path& path) const {
-            // Text mode normalizes Windows line endings for text assertions.
+            /// Text mode normalizes Windows line endings for text assertions.
             std::ifstream file(path);
             if (!file.is_open())
                 throw std::runtime_error("Test fixture: cannot read output file");
@@ -171,7 +175,7 @@ namespace {
             return result;
         }
 
-        // Independently verify exported ordering without using importDAT().
+        /// Independently verify exported ordering without using importDAT().
         void expectDATContents(const fs::path& path, std::string_view expectedName,
                                const std::vector<Vector2>& expectedPoints) const {
             std::ifstream file(path);
@@ -185,7 +189,7 @@ namespace {
             for (std::size_t i = 0; i < expectedPoints.size(); ++i) {
                 SCOPED_TRACE(i);
                 ASSERT_TRUE(static_cast<bool>(std::getline(file, line)));
-                // Check each row separately, not merely the token count.
+                /// Check each row separately, not merely the token count.
                 std::istringstream row(line);
                 row.imbue(std::locale::classic());
                 Vector2 point;
@@ -202,9 +206,9 @@ namespace {
         }
     };
 
-    // ============================================================
-    // Import: valid independent fixtures
-    // ============================================================
+    /// ============================================================
+    /// Import: valid independent fixtures
+    /// ============================================================
 
     TEST_F(AirfoilIOTest, ImportIndependentClosedDiamond) {
         const auto result = AirfoilIO::importDAT(writeText(diamondDAT), chord);
@@ -311,9 +315,9 @@ namespace {
         EXPECT_NEAR(large.getMaxThickness(), small.getMaxThickness() * 20.0, 1e-12);
     }
 
-    // ============================================================
-    // Import: validation, malformed data, and unsupported geometry
-    // ============================================================
+    /// ============================================================
+    /// Import: validation, malformed data, and unsupported geometry
+    /// ============================================================
 
     TEST_F(AirfoilIOTest, ImportRejectsNonPositiveChord) {
         const auto path = writeText(diamondDAT);
@@ -479,9 +483,9 @@ namespace {
         EXPECT_THROW((void)AirfoilIO::importDAT(path, chord), std::invalid_argument);
     }
 
-    // ============================================================
-    // Export: independent file contents, precision and errors
-    // ============================================================
+    /// ============================================================
+    /// Export: independent file contents, precision and errors
+    /// ============================================================
 
     TEST_F(AirfoilIOTest, ExportCreatesFileAndWritesExactSeligPointOrder) {
         const auto path = directory / "new file.dat";
@@ -519,8 +523,8 @@ namespace {
     }
 
     TEST_F(AirfoilIOTest, ExportPreservesEverySignificantDigitOfDouble) {
-        // These are adjacent representable doubles. Fifteen digits would
-        // incorrectly round both coordinates to their simpler neighbours.
+        /// These are adjacent representable doubles. Fifteen digits would
+        /// incorrectly round both coordinates to their simpler neighbours.
         const double x = std::nextafter(0.5, 1.0);
         const double y = std::nextafter(0.0625, 1.0);
         const Airfoil foil("Precision", chord,
@@ -601,9 +605,9 @@ namespace {
         expectAirfoilsEqual(AirfoilIO::importDAT(writeText(diamondDAT), chord), foil);
     }
 
-    // ============================================================
-    // Round trips: exact coordinate preservation and geometry
-    // ============================================================
+    /// ============================================================
+    /// Round trips: exact coordinate preservation and geometry
+    /// ============================================================
 
     TEST_F(AirfoilIOTest, RoundTripSymmetricClosed0012) {
         const auto original = NACA4::generate("0012", 0.15, 150, true);
@@ -673,15 +677,15 @@ namespace {
         EXPECT_NEAR(resized.getPerimeter(), original.getPerimeter() * 4.0, 1e-12);
     }
 
-    // ============================================================
-    // Strict regression requirements: deliberately not disabled.
-    // A failure here is a real limitation to investigate, not a
-    // reason to weaken the normal round-trip checks.
-    // ============================================================
+    /// ============================================================
+    /// Strict regression requirements: deliberately not disabled.
+    /// A failure here is a real limitation to investigate, not a
+    /// reason to weaken the normal round-trip checks.
+    /// ============================================================
 
     TEST_F(AirfoilIOTest, ImportRejectsCoordinatePairsWithoutWhitespaceSeparator) {
-        // Formatted extraction can read the two numbers even without a
-        // separating space. A strict DAT parser should require a delimiter.
+        /// Formatted extraction can read the two numbers even without a
+        /// separating space. A strict DAT parser should require a delimiter.
         for (const char* malformed : {"0.5+0.06", "0.5.06"}) {
             SCOPED_TRACE(malformed);
             const auto path = writeText(std::string("Name\n1 0\n") + malformed +
@@ -691,8 +695,8 @@ namespace {
     }
 
     TEST_F(AirfoilIOTest, RoundTripExactLeadingEdgeWithDistinctNearbyVertex) {
-        // An exact origin unambiguously marks the nominal leading edge.
-        // A separate, valid nearby sample must not be mistaken for a second LE.
+        /// An exact origin unambiguously marks the nominal leading edge.
+        /// A separate, valid nearby sample must not be mistaken for a second LE.
         const Airfoil original("Fine nose", chord,
             {{0, 0}, {1e-10, 2e-10}, {0.5, 0.06}, {1, 0}},
             {{0, 0}, {0.5, -0.06}, {1, 0}});
@@ -703,4 +707,4 @@ namespace {
             expectAirfoilsEqual(imported, original);
         });
     }
-} // namespace
+} /// namespace

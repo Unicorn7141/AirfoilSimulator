@@ -1,0 +1,47 @@
+# `src` - Application Sources
+
+Root of the C++ include tree and home of the GUI entry point.
+
+## Operation and overview
+
+| Item | Value |
+| --- | --- |
+| Role | `src/` is the public include root of `AirfoilSimulator_core` (`target_include_directories(... PUBLIC src)`), so every include reads `"core/<area>/<file>.h"` |
+| Files directly in this folder | `main.cpp` |
+| Subfolders | [`core/math`](core/math/README.md), [`core/geometry`](core/geometry/README.md), [`core/io`](core/io/README.md) |
+| Namespaces | `airfoil::math`, `airfoil::geometry`, `airfoil::io` (none in `main.cpp`) |
+| Build targets | `AirfoilSimulator_core` (static library, all of `core/`); `AirfoilSimulator` (Qt executable from `main.cpp`, only when `AIRFOIL_BUILD_GUI=ON`) |
+
+### Layering
+
+```text
+core/math      Vector2, Vector3, constants         (header-only, no deps)
+   ▲
+core/geometry  Airfoil, NACA4                      (math)
+   ▲
+core/io        AirfoilIO, AirfoilLib               (geometry; AirfoilLib delegates DAT parsing and writing to AirfoilIO)
+
+main.cpp       Qt Widgets placeholder              (Qt6 only; links core but includes none of it)
+```
+
+Core dependencies point down the stack, and none of `core/` depends on Qt. That matches the root README's design principle of a GUI-independent computational core. See the root README for the roadmap.
+
+## Mathematical basis and formulas
+
+`main.cpp` contains no mathematics. The library-wide conventions are:
+
+- Units: radians internally; airfoil coordinates normalized by chord $c$; physical lengths $= c\,\bar\ell$ and areas $= c^2\bar A$.
+- Frame: right-handed Cartesian. For airfoils, $+x$ runs from the LE to the TE and $+y$ points up (geometric upper direction; suction and pressure depend on the flow).
+- Numerical geometry uses `double`. See the geometry and I/O READMEs for the checks that use tolerances.
+
+See each subfolder README for the formulas.
+
+## File-by-file breakdown
+
+### `main.cpp`
+
+- Responsibilities: a placeholder Qt 6 Widgets program that creates a `QApplication`, shows a 200 x 100 `QPushButton` labeled "Hello world!", and returns `QApplication::exec()`.
+- Includes: `<QApplication>`, `<QPushButton>`. It includes no core headers, although the target links `AirfoilSimulator_core`.
+- Preconditions: Qt 6 Core, Gui and Widgets found by CMake (`CMAKE_PREFIX_PATH`); on Windows, Qt and MinGW `bin` directories on the runtime `PATH`.
+- Failure modes: standard Qt startup failures, for example a missing platform plugin.
+- Complexity: not applicable. Not covered by tests.

@@ -4,7 +4,7 @@ A C++20 desktop application under development for designing airfoils, analyzing 
 
 The project aims to connect mathematical airfoil geometry, aerodynamic simulation, and physical experimentation in a single application. Its computational core is independent of Qt so that numerical algorithms can be tested and developed separately from the graphical interface.
 
-**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, and unit-testing infrastructure are operational. Airfoil library management, aerodynamic analysis, interactive visualization, and wing export are planned features.
+**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, a directory-backed airfoil library, and unit-testing infrastructure are implemented. A default storage location, aerodynamic analysis, interactive visualization, and wing export are planned features.
 
 ## Features and roadmap
 
@@ -18,13 +18,15 @@ The project aims to connect mathematical airfoil geometry, aerodynamic simulatio
 - [x] Unit tests for airfoil geometry and NACA four-digit generation
 - [x] Airfoil coordinate file (`.dat`) import and export with geometry validation and round-trip coordinate precision
 - [x] Unit tests for DAT import and export
-- [ ] Airfoil library management and a default storage directory
+- [x] Directory-backed airfoil library: list, load, save without overwriting, and remove DAT entries
+- [x] Unit tests for airfoil library operations and concurrent saves
+- [ ] Default library storage directory and graphical library controls
 - [ ] Three-dimensional wing geometry and mesh generation
 - [ ] Flow conditions and aerodynamic analysis
 - [ ] Pressure, velocity, and airflow visualization
 - [ ] Qt Widgets interface for interactive airfoil design
 - [ ] STL export of printable wings with a configurable spanwise mounting hole for a 6 mm rod
-- [ ] Validation against reference data and physical wind-tunnel measurements
+- [ ] Validate aerodynamic predictions against reference data and wind-tunnel measurements
 
 The initial aerodynamic solver is intended for educational and preliminary engineering analysis. An inviscid panel method alone cannot reliably predict viscous drag, flow separation, or stall.
 
@@ -60,7 +62,9 @@ AirfoilSimulator/
 │       │   └── naca4.cpp
 │       ├── io/
 │       │   ├── airfoilio.h
-│       │   └── airfoilio.cpp
+│       │   ├── airfoilio.cpp
+│       │   ├── airfoillib.h
+│       │   └── airfoillib.cpp
 │       ├── mesh/           # Planned
 │       ├── aerodynamics/   # Planned
 │       ├── simulation/     # Planned
@@ -75,7 +79,8 @@ AirfoilSimulator/
 │   │   ├── airfoil_test.cpp
 │   │   └── naca4_test.cpp
 │   └── io/
-│       └── airfoilio_test.cpp
+│       ├── airfoilio_test.cpp
+│       └── airfoillib_test.cpp
 ├── resources/
 └── docs/
 ```
@@ -116,6 +121,31 @@ airfoil::io::AirfoilIO::exportDAT("copy.dat", foil);
 
 The example uses a chord length of 0.2 in the desired length unit (for example, meters). Other DAT layouts, such as Lednicer-style files, and automatic normalization of arbitrary coordinates are not currently supported.
 
+## Airfoil library
+
+Use `airfoil::io::AirfoilLib` to manage DAT files within a directory you choose. The constructor creates missing directories; there is no built-in default or GUI library yet.
+
+```cpp
+#include "core/geometry/naca4.h"
+#include "core/io/airfoillib.h"
+
+airfoil::io::AirfoilLib library("my-airfoils");
+const auto foil = airfoil::geometry::NACA4::generate("2412", 0.2);
+library.saveAirfoil("naca2412.dat", foil); // Fails if this entry already exists.
+const auto loaded = library.loadAirfoil("naca2412.dat", 0.2);
+```
+
+Library operations accept a DAT basename, not an absolute path or subdirectory. Listing returns sorted paths without scanning file contents or following file symlinks. Library saves require filesystem hard-link support and never intentionally replace an existing entry. Unlike `AirfoilLib::saveAirfoil`, direct `AirfoilIO::exportDAT` **does** overwrite.
+
+## Developer documentation
+
+- [Source architecture](src/README.md)
+- [Mathematical utilities](src/core/math/README.md)
+- [Airfoil geometry and NACA formulas](src/core/geometry/README.md)
+- [DAT format and library contracts](src/core/io/README.md), including [`airfoillib.h` API](src/core/io/README.md#airfoillibh) and [`airfoillib.cpp` implementation](src/core/io/README.md#airfoillibcpp)
+- Test coverage: [math](tests/math/README.md), [geometry](tests/geometry/README.md), and [I/O](tests/io/README.md)
+- [Technical debt and known limitations](docs/technical-debt.md)
+
 ## Getting started
 
 ### Prerequisites
@@ -126,7 +156,7 @@ The example uses a chord length of 0.2 in the desired length unit (for example, 
 - Qt 6 with a compiler-compatible build of the Core, Gui, and Widgets modules (GUI builds only)
 - Internet access for the initial GoogleTest download (test builds only)
 
-On Windows, use a MinGW compiler compatible with the installed Qt package. The current development setup uses the official Qt MinGW toolchain. Make CMake, Ninja, and the selected compiler available on `PATH`, or configure their locations through CLion.
+On Windows, use a MinGW compiler compatible with the installed Qt package. If you use MSYS2 UCRT64, use Qt and MinGW from that same toolchain; do not mix them with a different Qt distribution. Make CMake, Ninja, and the selected compiler available on `PATH`, or configure their locations through CLion.
 
 ### Build the application
 
@@ -167,7 +197,7 @@ Local IDE settings and machine-specific CMake user presets are intentionally exc
 
 ## Testing status
 
-Latest verified test run: **December 19, 2026** — **230/230 tests passed** (Linux, GCC 14.2, GoogleTest 1.17.0, Qt-independent core).
+Latest verified test run: **December 19, 2026** — **342 discovered: 341 passed, 1 skipped, 0 failed** (Linux, GCC 14.2, GoogleTest 1.17.0, Qt-independent core). The skipped test requires a case-insensitive volume.
 
 | Test suite | Tests |
 | --- | ---: |
@@ -177,9 +207,10 @@ Latest verified test run: **December 19, 2026** — **230/230 tests passed** (Li
 | Airfoil geometry | 58 |
 | NACA four-digit generation | 8 |
 | AirfoilIO | 58 |
-| **Total** | **230** |
+| AirfoilLib (including 44 parameterized filename cases) | 112 |
+| **Total discovered** | **342** |
 
-The DAT integration tests cover malformed files, filesystem errors, coordinate ordering, open and closed trailing edges, near-origin handling, locale independence, precision, and repeated import/export round trips. These tests verify the covered mathematical, geometric, and file I/O behavior; they do not establish aerodynamic accuracy or validate future simulation features.
+The DAT integration tests cover malformed files, filesystem errors, coordinate ordering, open and closed trailing edges, near-origin handling, locale independence, precision, and repeated import/export round trips. Library coverage includes validation, no-overwrite saves, and concurrent saves. These tests verify the covered mathematical, geometric, and file I/O behavior; they do not establish aerodynamic accuracy or validate future simulation features.
 
 ## Design principles
 

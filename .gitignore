@@ -51,6 +51,7 @@
 *.log
 *.tmp
 *.swp
+*.patch
 *~
 
 # Operating system files

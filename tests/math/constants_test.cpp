@@ -1,6 +1,9 @@
-//
-// Created by Harel on 16/12/2026.
-//
+///
+/// Created by Harel on 16/12/2026.
+///
+
+/// Unit tests for core/math/constants.h: constant values against std::numbers,
+/// degree/radian conversions at reference angles, and round-trip accuracy.
 
 #include <gtest/gtest.h>
 
@@ -14,7 +17,7 @@ namespace {
     constexpr double EPSILON = 1e-12;
 }
 
-// Verify compile-time evaluation.
+/// Verify compile-time evaluation.
 static_assert(degreesToRadians(0.0) == 0.0);
 static_assert(radiansToDegrees(0.0) == 0.0);
 

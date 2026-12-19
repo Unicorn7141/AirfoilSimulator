@@ -1,6 +1,6 @@
-//
-// Created by Harel on 16/12/2026.
-//
+///
+/// Created by Harel on 16/12/2026.
+///
 
 #pragma once
 
@@ -8,15 +8,26 @@
 #include <stdexcept>
 
 namespace airfoil::math {
+    /// Double-precision 3D vector in a right-handed Cartesian frame
+    /// (x cross y = z). Rotations follow the right-hand rule: a positive angle turns
+    /// counter-clockwise when viewed from the tip of the rotation axis.
+    ///
+    /// Trivially copyable aggregate with no shared state: distinct objects may be used
+    /// from different threads, and concurrent const access to one object is safe.
+    ///
+    /// Equality is exact: no tolerance is applied, NaN never compares equal, and
+    /// -0.0 == 0.0. Zero-vector checks in this type rely on that exact comparison.
     struct Vector3 {
         double x{0.0};
         double y{0.0};
         double z{0.0};
 
+        /// Euclidean length. Three-argument std::hypot avoids intermediate overflow and underflow.
         [[nodiscard]] double magnitude() const noexcept {
             return std::hypot(x, y, z);
         }
 
+        /// No overflow protection: components beyond about 1e154 overflow to infinity.
         [[nodiscard]] constexpr double magnitudeSquared() const noexcept {
             return x * x + y * y + z * z;
         }
@@ -37,6 +48,8 @@ namespace airfoil::math {
             return {.x = x * scalar, .y = y * scalar, .z = z * scalar};
         }
 
+        /// @throws std::invalid_argument if scalar compares equal to 0.0 (including -0.0).
+        ///         Tiny non-zero divisors are accepted and may overflow to infinity.
         [[nodiscard]] constexpr Vector3 operator/(const double scalar) const {
             if (scalar == 0.0) throw std::invalid_argument{"Vector3: division by zero"};
             return {.x = x / scalar, .y = y / scalar, .z = z / scalar};
@@ -63,6 +76,7 @@ namespace airfoil::math {
             return *this;
         }
 
+        /// @throws std::invalid_argument if scalar compares equal to 0.0; *this is unchanged.
         constexpr Vector3 &operator/=(const double scalar) {
             if (scalar == 0.0) throw std::invalid_argument{"Vector3: division by zero"};
             x /= scalar;
@@ -73,6 +87,8 @@ namespace airfoil::math {
 
         [[nodiscard]] constexpr bool operator==(const Vector3 &other) const noexcept = default;
 
+        /// @throws std::invalid_argument for the exact zero vector (via operator/).
+        ///         Non-finite components yield NaN or infinite results without throwing.
         [[nodiscard]] Vector3 normalized() const {
             return *this / magnitude();
         }
@@ -81,6 +97,7 @@ namespace airfoil::math {
             return x * other.x + y * other.y + z * other.z;
         }
 
+        /// Right-handed cross product; anticommutative (a x b = -(b x a)).
         [[nodiscard]] constexpr Vector3 cross(const Vector3 &other) const noexcept {
             return {
                 .x = y * other.z - z * other.y,
@@ -93,6 +110,10 @@ namespace airfoil::math {
             return (other - *this).magnitude();
         }
 
+        /// Unsigned angle between two vectors, computed as atan2(|a x b|, a . b) for
+        /// accuracy near 0 and pi.
+        /// @return Radians in [0, pi].
+        /// @throws std::invalid_argument if either vector is the exact zero vector.
         [[nodiscard]] double angleTo(const Vector3 &other) const {
             if (*this == Vector3{} || other == Vector3{}) {
                 throw std::invalid_argument{"Vector3: angle of zero vector is undefined"};
@@ -101,6 +122,7 @@ namespace airfoil::math {
             return std::atan2(cross(other).magnitude(), dot(other));
         }
 
+        /// Right-hand rotation about +x (a positive angle turns +y toward +z).
         [[nodiscard]] Vector3 rotatedX(const double radians) const noexcept {
             const double cosine = std::cos(radians);
             const double sine = std::sin(radians);
@@ -112,6 +134,7 @@ namespace airfoil::math {
             };
         }
 
+        /// Right-hand rotation about +y (a positive angle turns +z toward +x).
         [[nodiscard]] Vector3 rotatedY(const double radians) const noexcept {
             const double cosine = std::cos(radians);
             const double sine = std::sin(radians);
@@ -123,6 +146,7 @@ namespace airfoil::math {
             };
         }
 
+        /// Right-hand rotation about +z (a positive angle turns +x toward +y).
         [[nodiscard]] Vector3 rotatedZ(const double radians) const noexcept {
             const double cosine = std::cos(radians);
             const double sine = std::sin(radians);
@@ -134,6 +158,11 @@ namespace airfoil::math {
             };
         }
 
+        /// Right-hand rotation about an axis through the origin (Rodrigues' formula):
+        /// v' = v cos(t) + (k x v) sin(t) + k (k . v)(1 - cos(t)), with k = axis / |axis|.
+        /// @param axis Rotation axis; any non-zero length (normalized internally).
+        /// @param radians Rotation angle.
+        /// @throws std::invalid_argument if axis is the exact zero vector.
         [[nodiscard]] Vector3 rotated(const Vector3 &axis, const double radians) const {
             const Vector3 k = axis.normalized();
             const double cosine = std::cos(radians);

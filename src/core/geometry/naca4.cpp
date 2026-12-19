@@ -1,6 +1,6 @@
-//
-// Created by Harel on 17/12/2026.
-//
+///
+/// Created by Harel on 17/12/2026.
+///
 
 #include "naca4.h"
 #include "core/math/constants.h"
@@ -14,6 +14,7 @@ namespace airfoil::geometry {
     NACA4::Parameters NACA4::parseDesignation(const std::string &designation) {
         if (!isDesignationValid(designation)) throw std::invalid_argument("NACA4: invalid designation");
 
+        /// Digits are validated above, so c - '0' is in [0, 9].
         const auto maxCamber = (designation.at(0) - '0') / 100.0;
         const auto camberPosition = (designation.at(1) - '0') / 10.0;
         const auto maxThickness = ((designation.at(2) - '0') * 10 + (designation.at(3) - '0')) / 100.0;
@@ -26,6 +27,9 @@ namespace airfoil::geometry {
     }
 
     double NACA4::getThicknessAt(const double x, const double maxThickness, const bool closedTrailingEdge) noexcept {
+        /// With a4 = -0.1036 the coefficients sum to exactly 0 at x = 1, but the
+        /// floating-point evaluation leaves a tiny residual, hence the exact return.
+        /// With a4 = -0.1015 the sum is 0.0021, so y_t(1) = 0.0105 * t.
         const double a4 = closedTrailingEdge ? -0.1036 : -0.1015;
         if (closedTrailingEdge && x == 1.0) return 0.0;
 
@@ -45,8 +49,11 @@ namespace airfoil::geometry {
             if (c >= '0' && c <= '9') continue;
             return false;
         }
+        /// Zero thickness would give a degenerate (zero-area) profile.
         if ((designation.at(2) - '0') * 10 + (designation.at(3) - '0') == 0) return false;
 
+        /// M and P must be both zero or both non-zero: camber with p = 0 would divide
+        /// by zero in the camber formulas, and p != 0 without camber is meaningless.
         if ((designation.at(1) - '0' == 0) != (designation.at(0) - '0' == 0)) return false;
         return true;
     }
@@ -54,7 +61,10 @@ namespace airfoil::geometry {
     double NACA4::getCamberAt(const double x, const Parameters &parameters) noexcept {
         const auto maxCamber = parameters.maxCamber;
         const auto camberPosition = parameters.camberPosition;
+        /// Symmetric section; also guards the p = 0 division below.
         if (maxCamber == 0.0) return 0.0;
+        /// Forward arc (0 <= x <= p) and aft arc (p < x <= 1); continuous with zero
+        /// slope at x = p, where y_c = m.
         if (x <= camberPosition)
             return maxCamber / std::pow(camberPosition, 2) * (2 * camberPosition * x - std::pow(x, 2));
 
@@ -86,6 +96,9 @@ namespace airfoil::geometry {
         lowerSurface.reserve(pointsPerSurface);
 
         for (std::size_t i = 0; i < pointsPerSurface; ++i) {
+            /// Cosine spacing: x = (1 - cos(beta)) / 2 with beta uniform in [0, pi],
+            /// clustering samples at the LE and TE where curvature is highest.
+            /// The intended final station is x = 1; floating-point rounding applies.
             const auto beta = i * math::constants::PI / (pointsPerSurface - 1.0);
             const auto x = (1.0 - std::cos(beta)) / 2.0;
 
@@ -96,6 +109,10 @@ namespace airfoil::geometry {
 
             const math::Vector2 camberPoint{.x = x, .y = yc};
 
+            /// Unit normal to the camber line, pointing to the upper side. The
+            /// thickness is applied perpendicular to the camber line, so upper x
+            /// values are not the sample x (they can be < 0 near the LE and > 1 at
+            /// an open, cambered TE).
             const math::Vector2 normal{.x = -std::sin(theta), .y = std::cos(theta)};
 
             const math::Vector2 displacement = normal * yt;
@@ -107,9 +124,14 @@ namespace airfoil::geometry {
             lowerSurface.push_back(lowerPoint);
         }
 
+        /// y_t(0) = y_c(0) = 0 already; these assignments make the Airfoil invariant
+        /// (LE exactly at the origin) independent of rounding.
         upperSurface.front() = {.x = 0.0, .y = 0.0};
         lowerSurface.front() = {.x = 0.0, .y = 0.0};
 
+        /// Removes rounding in y_c(1), so a closed TE becomes the exact shared point
+        /// that Airfoil recognizes as closed. An open TE keeps both endpoints, whose
+        /// midpoint is the camber point near (1, 0).
         if (closedTrailingEdge) {
             upperSurface.back() = {.x = 1.0, .y = 0.0};
             lowerSurface.back() = {.x = 1.0, .y = 0.0};
