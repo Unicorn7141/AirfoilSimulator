@@ -33,6 +33,9 @@ add_library(AirfoilSimulator_core STATIC
         src/core/geometry/airfoil.cpp
         src/core/geometry/naca4.cpp
         src/core/geometry/naca4.h
+
+        src/core/io/airfoilio.cpp
+        src/core/io/airfoilio.h
 )
 
 target_include_directories(AirfoilSimulator_core PUBLIC

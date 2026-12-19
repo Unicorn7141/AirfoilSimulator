@@ -25,6 +25,7 @@ add_executable(AirfoilSimulator_tests
         math/vector3_test.cpp
         geometry/airfoil_test.cpp
         geometry/naca4_test.cpp
+        io/airfoilio_test.cpp
 )
 
 target_link_libraries(AirfoilSimulator_tests PRIVATE
