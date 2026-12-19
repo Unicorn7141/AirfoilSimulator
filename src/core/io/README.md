@@ -1,15 +1,15 @@
-# `src/core/io` - DAT I/O and Airfoil Library
+# `src/core/io` - DAT, Airfoil Library and STL Export
 
-Reads and writes normalized airfoil coordinate files and manages a persistent directory of those files. Both classes are independent of Qt and share a single Selig DAT serialization format.
+Reads and writes normalized airfoil coordinate files and manages a persistent directory of those files. The DAT classes share a Selig serialization format; STLExporter writes binary triangular surfaces. All three are independent of Qt.
 
 ## Operation and overview
 
 | Item | Value |
 | --- | --- |
-| Role | `AirfoilIO` converts between `geometry::Airfoil` and normalized Selig-format text files; `AirfoilLib` manages a folder of DAT files |
+| Role | `AirfoilIO` converts between `geometry::Airfoil` and normalized Selig-format text files; `AirfoilLib` manages a folder of DAT files; `STLExporter` serializes `geometry::Mesh` |
 | Namespace | `airfoil::io` |
-| Files | `airfoilio.h/.cpp`, `airfoillib.h/.cpp` (2 headers, 2 sources) |
-| Project dependencies | `core/geometry/airfoil.h` (and through it `core/math/vector2.h`); `AirfoilLib` delegates import and export to `AirfoilIO` |
+| Files | `airfoilio.h/.cpp`, `airfoillib.h/.cpp`, `stlexporter.h/.cpp` (3 headers, 3 sources) |
+| Project dependencies | `core/geometry/airfoil.h` (and through it `core/math/vector2.h`); `AirfoilLib` delegates import and export to `AirfoilIO`; STL uses `core/geometry/mesh.h` and Vector3 |
 | Standard headers | Filesystem paths and containers; stream, numeric, locale and parsing utilities for DAT I/O; algorithms, clocks, atomics and filesystem error handling for the library |
 | Consumers | DAT and library tests; callers through the core API (GUI integration planned) |
 | Build | Part of `AirfoilSimulator_core` |
@@ -208,3 +208,57 @@ Let $D$ be the number of directory entries, $F$ the number of eligible DAT files
 | `removeAirfoil` | Validate, inspect entry without following symlink, remove | $O(L)$ plus filesystem calls |
 
 See [library tests](../../../tests/io/README.md) for the covered behavior and [remaining limitations](../../../docs/technical-debt.md) for follow-up work.
+
+## STLExporter — binary mesh export
+
+### Physical meaning and units
+
+A mesh describes the boundary of a solid using triangles. Each triangle has three points and a normal (a unit vector perpendicular to its surface). The order of its vertices determines the normal direction by the right-hand rule. STL repeats the three coordinates for every face; unlike Mesh, it does not store a shared vertex index table.
+
+STL has no unit field. For each physical vertex v, the exporter multiplies its coordinates by scale s and rounds each component to a 32-bit IEEE 754 float. The default s = 1000 is appropriate for metres to millimetres. A point (0.1, 0.02, -0.075) m becomes (100, 20, -75) mm. A 0.004 m² section extruded 0.15 m encloses 0.0006 m³ = 600 cm³ = 600,000 mm³. Normals are directions, so they are not multiplied by s.
+
+For the rounded vertices A, B and C, the cross product of B − A and C − A is perpendicular to the triangle and has magnitude twice its area. Dividing that cross product by its magnitude produces a unit normal. Recalculating it after rounding makes it correspond to the coordinates actually written.
+
+### Binary layout
+
+| Offset | Field | Bytes |
+| --- | --- | ---: |
+| 0 | ASCII description, zero padded | 80 |
+| 80 | Unsigned little-endian triangle count | 4 |
+| 84 + 50i | Normal X, Y, Z (three binary32 values) | 12 |
+| 96 + 50i | Vertex A | 12 |
+| 108 + 50i | Vertex B | 12 |
+| 120 + 50i | Vertex C | 12 |
+| 132 + 50i | Unsigned attribute field (zero) | 2 |
+
+Here i is the zero-based triangle index. File size is 84 + 50T bytes for T triangles. A 12-triangle diamond wing occupies 684 bytes. A 1,188-triangle NACA wing occupies 59,484 bytes. Integers are written least-significant byte first (0x1234 becomes 34 12); bit_cast preserves the float bit pattern rather than converting its numerical value to an integer.
+
+### API and validation
+
+```cpp
+STLExporter::exportBinary(path, mesh, 1000.0);
+```
+
+The class is stateless and non-instantiable. The caller supplies the destination and a valid Mesh. The exporter does not modify the input, create parent directories, require an STL suffix, or import STL files.
+
+Before opening the file it checks the path, positive finite scale, nonempty triangle list, indexed edge incidence, winding consistency, positive finite signed volume and the uint32 triangle-count limit. It then scales and converts every vertex, including unused ones, and rejects triangles whose rounded cross-product magnitude is zero or nonfinite. Converted coordinates are stored in Vector3 doubles so cross products can be evaluated in double precision on the rounded values.
+
+| Failure | Exception |
+| --- | --- |
+| Empty path, invalid scale, empty/open/inconsistently wound mesh, nonpositive or nonfinite signed volume | std::invalid_argument |
+| Triangle count exceeds uint32 limit or scaled coordinate is nonfinite/outside float range | std::overflow_error |
+| Rounded triangle has zero or nonfinite cross-product magnitude | std::domain_error |
+| Cannot open, write or close destination | std::runtime_error |
+
+Allocation and path-related exceptions may also propagate. Validation failures leave an existing destination untouched. Once opened, the destination is truncated; write or close failure may leave partial output. No atomic replacement or crash-durability guarantee is provided. Concurrent writes to the same path must be coordinated by the caller.
+
+### File-by-file breakdown
+
+- **stlexporter.h:** public exportBinary API and private serialization/conversion helpers.
+- **stlexporter.cpp:** writeUInt16 and writeUInt32 extract bytes explicitly; writeFloat checks the float representation at compile time and bit-casts it; convertVector validates and rounds coordinates; writeVector3 emits three floats; exportBinary performs preflight validation and writes the header, count and faces in input order.
+
+With V vertices and T triangles, conversion takes O(V) time and storage; face checks and serialization take O(T) time. The existing ordered-map edge checks dominate at O(T log T) time and O(T) temporary storage. Overall time is O(V + T log T) and auxiliary space is O(V + T).
+
+### Limits
+
+Positive total signed volume does not prove every disconnected shell is outward oriented. Indexed edge checks do not detect all non-manifold vertices or geometric intersections. Float rounding can merge nonadjacent vertices, reverse local orientation or collapse enclosed volume without making any individual triangle degenerate. The exporter does not revalidate the entire rounded solid or guarantee slicer acceptance. Mounting holes, minimum wall thickness, print orientation and infill are separate concerns.

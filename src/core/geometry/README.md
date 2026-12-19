@@ -68,11 +68,11 @@ Coordinates are normalized by chord $c$: $\bar x = x/c$, $\bar y = y/c$, with th
 
 $$t_{\text{phys}} = c \bar t,\qquad z_{\text{phys}} = c \bar z,\qquad A_{\text{phys}} = c^2 \bar A,\qquad P_{\text{phys}} = c \bar P$$
 
-The unit of $c$ (metres in the tests) becomes the unit of every result.
+The unit of chord c (metres in the tests) determines the physical length unit. Lengths use metres, areas square metres, and extruded volumes cubic metres when chord and span are in metres.
 
 ### Boundary polygon
 
-With upper points $\mathbf u_0..\mathbf u_m$ and lower points $\mathbf l_0..\mathbf l_n$ ($\mathbf u_0 = \mathbf l_0 = \mathbf 0$), the validation boundary is
+With upper points $\mathbf u_0..\mathbf u_m$ and lower points $\mathbf l_0..\mathbf l_n$ with both first points at the origin, the validation boundary is
 
 $$B = (\mathbf u_0, \ldots, \mathbf u_m,\ \mathbf l_n, \ldots, \mathbf l_1)$$
 
@@ -296,4 +296,4 @@ The generator checks watertight indexed edges, consistent winding and finite str
 | triangulateBoundary | Ear clipping using original indices |
 | generate | Scale, extrude, cap and validate the mesh |
 
-Only generate is public. Boundary extraction and extrusion are O(n); ear clipping is O(n³) worst case because each candidate may scan all active vertices and each clipping step may scan all candidates. Auxiliary storage is O(n), as is the output. Mesh edge checks add O(n log n) time. Failure to find an ear, invalid final triangle or failed final validation throws std::runtime_error; Mesh insertion and allocation exceptions may propagate. Exact floating-point orientation comparisons can be unreliable near degeneracy; finite dimensions can still overflow or underflow intermediate arithmetic. No general geometric intersection validator, mesh quality optimization, mounting hole, STL export or aerodynamic solver is implemented here.
+Only generate is public. Boundary extraction and extrusion are O(n); ear clipping is O(n³) worst case because each candidate may scan all active vertices and each clipping step may scan all candidates. Auxiliary storage is O(n), as is the output. Mesh edge checks add O(n log n) time. Failure to find an ear, invalid final triangle or failed final validation throws std::runtime_error; Mesh insertion and allocation exceptions may propagate. Exact floating-point orientation comparisons can be unreliable near degeneracy; finite dimensions can still overflow or underflow intermediate arithmetic. No general geometric intersection validator, mesh quality optimization, mounting hole or aerodynamic solver is implemented here. Binary STL serialization is handled separately by STLExporter in core/io.

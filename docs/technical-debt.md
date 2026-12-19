@@ -56,8 +56,8 @@ The generator and 78 tests are implemented. User-reported Windows results: 615 p
 - Worst-case triangulation is cubic in boundary vertex count. Benchmark dense profiles before optimizing.
 - Physical scaling and signed-volume arithmetic can overflow or underflow despite finite input dimensions. Tested scale sweeps do not establish correctness for every representable double.
 - Edge incidence, winding and positive signed volume do not prove absence of geometric intersections or guarantee printability.
-- Add NACA-to-mesh integration, representative overhanging profiles, and targeted numerical degeneracy tests.
-- Mounting-hole geometry, clearance, STL unit conversion and printable wall thickness remain separate future work.
+- NACA-to-mesh integration is now covered by STLExporter test cases; add representative overhanging profiles and targeted numerical degeneracy tests.
+- Binary STL unit conversion is implemented separately; mounting-hole geometry, clearance and printable wall thickness remain future work.
 
 ## Mathematical and geometry correctness
 
@@ -106,3 +106,14 @@ The maximum-magnitude contract cannot be established for all accepted profiles b
 - GUI builds default to ON by design. Core-only testing uses the explicit CMake options documented in the root README; no default change is required.
 
 Keep the root README's test status tied to a reported or verified run and distinguish skips from passes. Keep benchmark results, test-count snapshots and issue-triage notes separate from stable API contracts.
+
+## Binary STL export milestone
+
+The exporter and 86 test instances are implemented; execution results have not yet been reported.
+
+- Direct truncating output is not failure-atomic. Consider staged replacement and an explicit overwrite policy before GUI integration.
+- Float conversion rejects out-of-range coordinates and degenerate individual triangles, but not all merged vertices, orientation changes, intersections or zero-volume rounded solids. Add targeted fixtures and decide whether to require full post-conversion solid validation.
+- Positive aggregate signed volume and indexed edge checks do not establish outward orientation of every shell or printability.
+- Add deterministic stream failure injection, count-limit testing without enormous allocations, and cross-platform filesystem coverage.
+- STL is unitless; expose the scale/unit convention clearly in the GUI. Mounting holes and clearance remain geometry operations, not serialization.
+- Binary32 and conventional eight-bit bytes are assumed by the format; float size and IEEE representation are checked at compile time.

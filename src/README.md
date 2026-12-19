@@ -19,7 +19,7 @@ core/math      Vector2, Vector3, constants         (header-only, no deps)
    ▲
 core/geometry  Airfoil, NACA4, Wing, Mesh, WingMeshGenerator (math)
    ▲
-core/io        AirfoilIO, AirfoilLib               (geometry, filesystem)
+core/io        AirfoilIO, AirfoilLib, STLExporter  (geometry, filesystem)
                AirfoilLib -> AirfoilIO             (single DAT format)
 
 main.cpp       Qt Widgets placeholder              (Qt6 only; links core but includes none of it)
@@ -31,7 +31,8 @@ Dependencies point toward the math and geometry foundations: geometry uses math,
 
 - `AirfoilIO`: direct Selig DAT import/export at a caller-supplied path, including external files.
 - `AirfoilLib`: persistent directory with sorted discovery, filename validation, loading, no-overwrite saving, and removal. It delegates file serialization and parsing to `AirfoilIO` rather than duplicating that logic.
-- Both use the same normalized DAT format; the physical chord is provided at load time. A future GUI or configuration layer chooses the actual default library path.
+- `STLExporter`: binary triangular surface export with configurable coordinate scaling, float conversion and validation before writing.
+- Both DAT classes use the same normalized DAT format; the physical chord is provided at load time. A future GUI or configuration layer chooses the actual default library path.
 
 See [I/O contracts](core/io/README.md) for filesystem assumptions and [the roadmap](../README.md#features-and-roadmap) for planned features.
 
@@ -43,7 +44,7 @@ See [I/O contracts](core/io/README.md) for filesystem assumptions and [the roadm
 - Frame: right-handed Cartesian. For airfoils, $+x$ runs from the LE to the TE and $+y$ points up (geometric upper direction; suction and pressure depend on the flow). For wings, Z is spanwise, centered at zero, with tips at ±span/2.
 - Numerical geometry uses `double`. See the geometry and I/O READMEs for the checks that use tolerances.
 
-A normalized coordinate is a fraction of chord, not a length in metres. Multiplying both coordinates by chord scales every length by chord and every section area by chord squared. Extruding that section along span gives volume = section area × span. For example, a 0.004 m² section extruded 0.5 m encloses 0.002 m³. The mesh is a surface representation of that volume; it does not calculate airflow.
+A normalized coordinate is a fraction of chord, not a length in metres. Multiplying both coordinates by chord scales every length by chord and every section area by chord squared. Extruding that section along span gives volume = section area × span. For example, a 0.004 m² section extruded 0.5 m encloses 0.002 m³. The mesh is a surface representation of that volume; it does not calculate airflow. STL export scales physical coordinates by a positive factor (1000 by default), rounds them to binary32, and computes normals from the rounded geometry. Scaling lengths by a factor s scales areas by s² and volumes by s³; unit normals remain dimensionless.
 
 See each subfolder README for the formulas.
 

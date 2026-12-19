@@ -1,4 +1,4 @@
-# `tests/io` - DAT I/O and Airfoil Library Tests
+# `tests/io` - DAT, Airfoil Library and STL Tests
 
 GoogleTest suites for [`src/core/io`](../../src/core/io/README.md).
 
@@ -6,8 +6,8 @@ GoogleTest suites for [`src/core/io`](../../src/core/io/README.md).
 
 | Item | Value |
 | --- | --- |
-| Files | `airfoilio_test.cpp`, `airfoillib_test.cpp` (0 headers, 2 sources) |
-| Suites | `AirfoilIOTest`, `AirfoilLibTest`, `InvalidNames/InvalidLibraryFilenameTest` (parameterized) |
+| Files | `airfoilio_test.cpp`, `airfoillib_test.cpp`, `stlexporter_test.cpp` (0 headers, 3 sources) |
+| Suites | `AirfoilIOTest`, `AirfoilLibTest`, `InvalidNames/InvalidLibraryFilenameTest` (parameterized); STLExporterTest, STLExporterNACATest and STLExporterScaleTest |
 | Under test | `io::AirfoilIO` and `io::AirfoilLib`; also uses `geometry::NACA4` and `geometry::Airfoil` to generate round-trip inputs |
 | Build and run | Same `AirfoilSimulator_tests` executable and CTest registration as [`tests/math`](../math/README.md) |
 
@@ -87,3 +87,23 @@ ctest --test-dir cmake-build-testing -R "AirfoilIOTest|AirfoilLibTest|InvalidLib
 ```
 
 Permission failures, deterministic staging/publication failure injection, cleanup failure, process interruption, and hostile concurrent path replacement are not exhaustively simulated by this suite. See [technical debt](../../docs/technical-debt.md) for those follow-up cases.
+
+## Binary STL tests
+
+The STL suite contains 60 fixture tests and 26 parameterized instances (86 total). The source-level count is not a reported execution result.
+
+| Group | Instances | Verification |
+| --- | ---: | --- |
+| Binary layout | 9 | Header, zero padding, byte order, count, file size, attributes and deterministic bytes |
+| Geometry | 8 | Face order, winding, unit/outward/perpendicular normals, translated and negative coordinates, unchanged input |
+| Scaling | 7 | Default, unit, fractional and extreme scales, cubic volume scaling, unscaled normals |
+| Rejection | 12 | Invalid paths/scales, empty/open meshes, winding and signed volume |
+| Precision | 7 | Overflow, underflow, rounding collapse, representable small coordinates and recomputed normals |
+| Filesystem | 11 | Overwrite/truncation, missing or invalid parents, spaces, existing subdirectories and preservation on validation failure |
+| Wing integration | 6 | Diamond dimensions/volume and open/closed NACA 2412 export |
+| NACA parameters | 12 | 0012, 0015, 2412 and 4412 profiles, different dimensions, sampling and trailing edges |
+| Scale parameters | 14 | Diamond geometry and cubic volume scaling from 1e-20 to 1e20 |
+
+The test reader decodes little-endian integers from individual bytes, reconstructs binary32 values and verifies exact file size before reading triangles. It checks coordinates against float-rounded source coordinates and normals against the decoded edges. A tetrahedron with unit edges along the coordinate axes has volume 1/6; the reference diamond wing has volume 600,000 mm³ at default scale. Temporary directories are exclusively created with clock-based names and up to 100 attempts; teardown attempts cleanup without reporting cleanup errors.
+
+The uint32 count limit is not exercised by allocating billions of faces. Disk exhaustion, close failure, hostile path mutation and general post-rounding topology defects are not covered.

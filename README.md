@@ -4,7 +4,7 @@ A C++20 desktop application under development for designing airfoils, analyzing 
 
 The project aims to connect mathematical airfoil geometry, aerodynamic simulation, and physical experimentation in a single application. Its computational core is independent of Qt so that numerical algorithms can be tested and developed separately from the graphical interface.
 
-**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, directory-based airfoil library, rectangular wing geometry, indexed triangular meshes, and unit-testing infrastructure are implemented. The core can now generate, import, save, list, reopen, and remove airfoil profiles. Automatic selection of a default storage location, aerodynamic analysis, interactive visualization, and wing export remain planned.
+**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, directory-based airfoil library, rectangular wing geometry, indexed triangular meshes, wing mesh generation, binary STL export, and unit-testing infrastructure are implemented. The core can now generate, import, save, list, reopen, and remove airfoil profiles. Automatic selection of a default storage location, aerodynamic analysis, interactive visualization, and mounting-hole geometry remain planned.
 
 ## Features and roadmap
 
@@ -28,7 +28,8 @@ The project aims to connect mathematical airfoil geometry, aerodynamic simulatio
 - [ ] Flow conditions and aerodynamic analysis
 - [ ] Pressure, velocity, and airflow visualization
 - [ ] Qt Widgets interface for interactive airfoil design
-- [ ] STL export of printable wings with a configurable spanwise mounting hole for a 6 mm rod
+- [x] Binary STL export with unit scaling and float-precision validation
+- [ ] Configurable spanwise mounting hole for a 6 mm rod
 - [ ] Validate aerodynamic predictions against reference data and wind-tunnel measurements
 
 The initial aerodynamic solver is intended for educational and preliminary engineering analysis. An inviscid panel method alone cannot reliably predict viscous drag, flow separation, or stall.
@@ -73,10 +74,11 @@ AirfoilSimulator/
 │       │   ├── airfoilio.h
 │       │   ├── airfoilio.cpp
 │       │   ├── airfoillib.h
-│       │   └── airfoillib.cpp
+│       │   ├── airfoillib.cpp
+│       │   ├── stlexporter.h
+│       │   └── stlexporter.cpp
 │       ├── aerodynamics/   # Planned
-│       ├── simulation/     # Planned
-│       └── export/         # Planned
+│       └── simulation/     # Planned
 ├── tests/
 │   ├── CMakeLists.txt
 │   ├── math/
@@ -91,7 +93,8 @@ AirfoilSimulator/
 │   │   └── wingmeshgenerator_test.cpp
 │   └── io/
 │       ├── airfoilio_test.cpp
-│       └── airfoillib_test.cpp
+│       ├── airfoillib_test.cpp
+│       └── stlexporter_test.cpp
 ├── resources/
 └── docs/
     └── technical-debt.md
@@ -171,7 +174,7 @@ To add an external DAT file to the library, import it with `AirfoilIO::importDAT
 
 ## Rectangular wing geometry
 
-`airfoil::geometry::Wing` extrudes a constant airfoil section along a finite positive span, centered at Z = 0. It provides aspect ratio, nominal planform area, solid volume and physical 3D upper/lower section coordinates. Both open and closed trailing edges are supported. Chord and span use the same length unit. Mesh generation is available separately; mounting holes and STL export are not implemented yet.
+`airfoil::geometry::Wing` extrudes a constant airfoil section along a finite positive span, centered at Z = 0. It provides aspect ratio, nominal planform area, solid volume and physical 3D upper/lower section coordinates. Both open and closed trailing edges are supported. Chord and span use the same length unit. Mesh generation is available separately; binary STL export is available separately; mounting holes are not implemented yet.
 
 See [geometry documentation](src/core/geometry/README.md#rectangular-wing-geometry) for formulas and API contracts.
 
@@ -198,12 +201,31 @@ const auto mesh = airfoil::geometry::WingMeshGenerator::generate(wing);
 
 The mesh represents the exterior of a solid constant-section wing, not a flow simulation or a hollow printable shell. See [the generator algorithm](src/core/geometry/README.md#wing-mesh-generation) for the geometry and limitations.
 
+## Binary STL export
+
+The core can write a closed triangular wing surface to a binary STL file for inspection in a slicer. STL stores coordinates without units: the default scale of 1000 converts metres to millimetres. Pass 1.0 if the mesh already uses millimetres.
+
+```cpp
+#include "core/geometry/naca4.h"
+#include "core/geometry/wingmeshgenerator.h"
+#include "core/io/stlexporter.h"
+
+const auto foil = airfoil::geometry::NACA4::generate("2412", 0.2, 150, true);
+const airfoil::geometry::Wing wing(foil, 0.15);
+const auto mesh = airfoil::geometry::WingMeshGenerator::generate(wing);
+airfoil::io::STLExporter::exportBinary("NACA2412.stl", mesh);
+```
+
+This example specifies a 200 mm reference chord and 150 mm span. The closed profile has 298 boundary vertices and the mesh has 1,188 triangles, giving a 59,484-byte STL. The NACA designation specifies 2% maximum mean-line camber at 40% chord and 12% nominal thickness. The exporter writes the exterior surface, not infill, a mounting hole, or printer instructions.
+
+Geometry and float conversion are checked before opening the destination. Existing files are overwritten; write failures may leave incomplete output. See [STL format and export contracts](src/core/io/README.md#stlexporter--binary-mesh-export).
+
 ## Developer documentation
 
 - [Source architecture](src/README.md)
 - [Mathematical utilities](src/core/math/README.md)
 - [Airfoil geometry and NACA formulas](src/core/geometry/README.md)
-- [DAT format, file I/O and airfoil library contracts](src/core/io/README.md), including [the library API](src/core/io/README.md#airfoillibh) and [implementation details](src/core/io/README.md#airfoillibcpp)
+- [DAT and STL formats, file I/O and airfoil library contracts](src/core/io/README.md), including [the library API](src/core/io/README.md#airfoillibh) and [implementation details](src/core/io/README.md#airfoillibcpp)
 - Test coverage: [math](tests/math/README.md), [geometry](tests/geometry/README.md), and [I/O](tests/io/README.md)
 - [Technical debt and known limitations](docs/technical-debt.md)
 
@@ -260,7 +282,7 @@ Local IDE settings and machine-specific CMake user presets are intentionally exc
 
 Latest reported Windows/MinGW CTest run: **December 19, 2026** — **615 passed, 11 skipped, 0 failed (626 tests discovered)**. Reported from CLion for the WingMeshGenerator milestone; skipped tests are not counted as passed.
 
-| Test suite | Windows test instances |
+| Test suite | Expected Windows test instances |
 | --- | ---: |
 | Mathematical constants and angle conversions | 21 |
 | Vector2 | 36 |
@@ -272,11 +294,12 @@ Latest reported Windows/MinGW CTest run: **December 19, 2026** — **615 passed,
 | Wing | 106 |
 | Mesh | 101 |
 | WingMeshGenerator | 78 |
-| **Total** | **626** |
+| STLExporter (including parameterized cases) | 86 |
+| **Expected source-level total** | **712** |
 
 The DAT integration tests cover malformed files, filesystem errors, coordinate ordering, open and closed trailing edges, near-origin handling, locale independence, precision, and repeated import/export round trips. The library tests cover directory creation, filename validation, discovery, reading, no-overwrite saves, failed-export cleanup, deletion, isolation, NACA round trips, and concurrent saves.
 
-The Wing suite covers span and station validation, ownership, scaling, volume, surface generation and copy semantics. The Mesh suite covers insertion validation, normals, areas, volumes, bounds, edge incidence, winding, reservation, clearing, copying and API contracts. The WingMeshGenerator suite checks independent geometry and topology, concave and collinear boundaries, small trailing-edge gaps and dimension scaling. One extra POSIX-only filename-filtering test brings the expected source-level total to 627 on non-Windows builds; the Wing, Mesh and WingMeshGenerator milestones have not been reported as run on Linux. The earlier Linux run recorded in the repository documentation reported 341 passed, 1 skipped and 0 failed out of 342 discovered tests (GCC 14.2, GoogleTest 1.17.0). Some library tests conditionally skip when the test volume lacks the necessary symbolic-link capability, when no relative path between the working and temporary directories is available, or when the case-insensitive overwrite condition does not apply. See the [I/O tests](tests/io/README.md) for details. The full CLion skip messages are required to confirm individual reasons for the reported run.
+The Wing suite covers span and station validation, ownership, scaling, volume, surface generation and copy semantics. The Mesh suite covers insertion validation, normals, areas, volumes, bounds, edge incidence, winding, reservation, clearing, copying and API contracts. The WingMeshGenerator suite checks independent geometry and topology, concave and collinear boundaries, small trailing-edge gaps and dimension scaling. The STLExporter suite adds 60 fixture tests and 26 parameterized instances, including NACA integration and independent binary decoding. Its run results have not yet been reported. One extra POSIX-only filename-filtering test brings the expected source-level total to 713 on non-Windows builds; the Wing, Mesh and WingMeshGenerator milestones have not been reported as run on Linux. The earlier Linux run recorded in the repository documentation reported 341 passed, 1 skipped and 0 failed out of 342 discovered tests (GCC 14.2, GoogleTest 1.17.0). Some library tests conditionally skip when the test volume lacks the necessary symbolic-link capability, when no relative path between the working and temporary directories is available, or when the case-insensitive overwrite condition does not apply. See the [I/O tests](tests/io/README.md) for details. The full CLion skip messages are required to confirm individual reasons for the reported run.
 
 These tests verify covered mathematical, geometric, and file I/O behavior; they do not establish aerodynamic accuracy, prove race-free behavior in an untrusted directory, or validate future simulation features.
 
