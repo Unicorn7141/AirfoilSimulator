@@ -6,9 +6,9 @@ GoogleTest suites for [`src/core/geometry`](../../src/core/geometry/README.md).
 
 | Item | Value |
 | --- | --- |
-| Files | `airfoil_test.cpp`, `naca4_test.cpp`, `wing_test.cpp`, `mesh_test.cpp` (0 headers, 4 sources) |
-| Suites | `AirfoilTest`, `NACA4Test`, `WingTest`, `MeshTest` |
-| Under test | `geometry::Airfoil` (public API only; private helpers are exercised through the constructor), `geometry::NACA4` `geometry::Wing` and `geometry::Mesh` |
+| Files | `airfoil_test.cpp`, `naca4_test.cpp`, `wing_test.cpp`, `mesh_test.cpp`, `wingmeshgenerator_test.cpp` (0 headers, 5 sources) |
+| Suites | `AirfoilTest`, `NACA4Test`, `WingTest`, `MeshTest`, `WingMeshGeneratorTest` |
+| Under test | `geometry::Airfoil` (public API only; private helpers are exercised through the constructor), `geometry::NACA4` `geometry::Wing` and `geometry::Mesh` and `geometry::WingMeshGenerator` |
 | Build and run | Same `AirfoilSimulator_tests` executable and CTest registration as [`tests/math`](../math/README.md) |
 
 Strategy: `airfoil_test.cpp` uses small piecewise-linear profiles whose area, perimeter, thickness and camber can be computed by hand. Results therefore check against independent values, not against the implementation. `naca4_test.cpp` checks the generator against analytic NACA properties.
@@ -74,10 +74,19 @@ Reported Windows milestone: 436 passed, 11 skipped, 0 failed across 447 discover
 
 Coverage includes default construction, sequential indices, duplicate vertices/faces, nonfinite coordinates, invalid/repeated indices, collinear/coincident vertices, cross-product overflow, rejected-insertion state preservation, normal direction and perpendicularity, areas, signed and checked volumes, translation, bounds including unused vertices, missing faces, three-face edges, winding, reserve/clear/reuse, copy independence and const-reference/noexcept contracts. The usual absolute tolerance is 1e-12, with a tighter tolerance for the small-triangle case.
 
-Latest user-reported Windows run (December 19, 2026): 537 passed, 11 skipped, 0 failed, 548 discovered across the project. The 101 Mesh tests are registered in the shared test executable. No new execution was performed for this documentation revision.
+Mesh milestone user-reported Windows run (December 19, 2026): 537 passed, 11 skipped, 0 failed, 548 discovered across the project. The 101 Mesh tests are registered in the shared test executable. No new execution was performed for this documentation revision.
 
 ```powershell
 ctest --test-dir cmake-build-testing -R "^MeshTest\\." --output-on-failure
 ```
 
-Not covered exhaustively: extreme volume arithmetic, self-intersections, non-manifold vertices, disconnected shells and future Wing-to-Mesh integration.
+Not covered exhaustively: extreme volume arithmetic, self-intersections, non-manifold vertices, disconnected shells and general geometric validity beyond indexed edge checks.
+
+
+### `wingmeshgenerator_test.cpp`
+
+78 tests exercise the public generator with explicit profiles, including triangular and diamond sections, asymmetric camber, concavities, collinear vertices, unequal surface counts, blunt and closed trailing edges, dense zigzags and small nonzero trailing-edge gaps. Dimension sweeps include 1e-20 and 1e20 and highly unequal chord/span values. The suite checks vertex and face counts, coordinates, index validity, topology, orientation, areas, volumes and independent mesh ownership.
+
+The expected extrusion identities are V = A × span and S = 2A + P × span, where A is section area and P is closed section perimeter. Euler's identity V_count - E_count + F_count = 2 checks the expected topology of a closed genus-zero surface; it is not by itself a proof of geometric validity.
+
+Latest user-reported Windows run (December 19, 2026): **615 passed, 11 skipped, 0 failed, 626 discovered** across the project. This adds 78 passing generator tests to the Mesh milestone. No tests were rerun during documentation editing. NACA-to-mesh integration and robust near-degenerate predicates remain follow-up work.

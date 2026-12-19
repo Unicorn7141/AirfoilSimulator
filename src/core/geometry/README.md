@@ -8,7 +8,7 @@ The validated 2D airfoil representation, NACA four-digit section generator and c
 | --- | --- |
 | Role | Owns airfoil, wing and mesh data models and their invariants; produces airfoils analytically |
 | Namespace | `airfoil::geometry` |
-| Files | `airfoil.h`, `airfoil.cpp`, `naca4.h`, `naca4.cpp`, `wing.h`, `wing.cpp`, `mesh.h`, `mesh.cpp` (4 headers, 4 sources) |
+| Files | `airfoil.h`, `airfoil.cpp`, `naca4.h`, `naca4.cpp`, `wing.h`, `wing.cpp`, `mesh.h`, `mesh.cpp`, `wingmeshgenerator.h`, `wingmeshgenerator.cpp` (5 headers, 5 sources) |
 | Project dependencies | `core/math/vector2.h` (both), `core/math/constants.h` (`naca4.cpp`), `core/math/vector3.h` (`wing.h`, `mesh.h`) |
 | Used by | `core/io/airfoilio.*`, `core/io/airfoillib.*`, `tests/geometry/*`, `tests/io/airfoilio_test.cpp`, `tests/io/airfoillib_test.cpp` |
 | Build | Part of the `AirfoilSimulator_core` static library; include root is `src/` (so includes read `"core/..."`) |
@@ -51,6 +51,16 @@ A successfully constructed object satisfies the following checks (unless later m
 Thread safety: all `NACA4` functions and all `Airfoil` `const` members are safe to call concurrently. `Airfoil` setters need external synchronization.
 
 ## Mathematical basis and formulas
+
+### Geometry and physics primer
+
+Imagine slicing a wing perpendicular to its span. The resulting outline is the airfoil. The leading edge (LE) is its front and the trailing edge (TE) is its rear. Chord c is the reference length joining them; span b measures tip-to-tip length. Normalized coordinates are dimensionless fractions of chord, so a point (0.5, 0.1) with c = 0.2 m lies 0.1 m along X and 0.02 m along Y. A normalized area of 0.1 becomes 0.1 × 0.2² = 0.004 m².
+
+Thickness is the vertical distance between the upper and lower envelope at a given X; camber is their average height. For example, heights +0.03 m and -0.01 m give thickness 0.04 m and camber +0.01 m. These vertical measurements differ from the normal thickness used in analytic NACA construction. A NACA 2412 designation encodes 2% maximum mean-line camber at 40% chord and 12% nominal thickness. These describe shape, not measured aerodynamic performance.
+
+Lift is the aerodynamic force perpendicular to the relative airflow; drag is the component parallel to it. Angle of attack is the angle between the chord reference and incoming flow direction (using the usual aerodynamic convention). Neither lift nor drag is computed by the current geometry core. Aspect ratio describes how slender a wing is: for a rectangular planform it is span/chord. Planform area is the nominal top-view reference area, not the wetted exterior surface area.
+
+A polygon joins sampled points with straight segments. More samples can better approximate a smooth curve but do not make the representation analytic. A mesh represents a 3D surface with triangles; its vertices are positions and its triangle indices specify connectivity. Winding means the order in which a triangle lists its vertices, which determines the direction of its normal.
 
 ### Coordinate frame
 
@@ -211,7 +221,7 @@ Surface queries return independent vectors in the original LE-to-TE order. They 
 | `setSpan` | Validates before assignment; invalid input preserves state | O(1) |
 | `setAirfoil` | Replaces owned section by move; copying an lvalue argument can throw before entry | O(N) copy or O(1) move |
 
-The private `generateSurfaceAt` shares validation and coordinate conversion between both surface queries. Here N denotes the relevant number of section points. The class assumes a valid, non-moved-from airfoil. Finite inputs do not guarantee finite derived products at extreme magnitudes. Concurrent const access requires no concurrent mutation. Mesh generation and export remain separate future operations.
+The private `generateSurfaceAt` shares validation and coordinate conversion between both surface queries. Here N denotes the relevant number of section points. The class assumes a valid, non-moved-from airfoil. Finite inputs do not guarantee finite derived products at extreme magnitudes. Concurrent const access requires no concurrent mutation. Mesh generation is implemented separately by WingMeshGenerator; export remains future work.
 
 ### Indexed triangular meshes
 
@@ -242,3 +252,48 @@ The signed volume is $V_s=\\frac16\\sum a\\cdot(b\\times c)$, the sum of oriente
 V and T denote vertex and triangle counts. Edge checks use ordered maps with O(T) auxiliary storage. The private cross-product and triangle-area helpers assume validated indices. Insertion validates before modifying geometry; duplicate positions and duplicate faces are allowed. Vector growth can invalidate element references and iterators; clearing invalidates references to removed elements. Copies own independent storage. A failed second reservation can leave the first capacity increased. Concurrent reads require no concurrent mutation.
 
 The edge tests are combinatorial, not geometric: they do not detect self-intersections, coincident opposite faces, non-manifold vertices, disconnected shell orientation or zero enclosed volume. Extreme finite coordinates can overflow or underflow intermediate arithmetic; even halving a positive cross magnitude can underflow. See [technical debt](../../../docs/technical-debt.md) before using these checks as export validation.
+
+
+## Wing mesh generation
+
+`WingMeshGenerator::generate(const Wing &wing)` is a stateless static operation returning an independent `Mesh`. The source wing is not modified. It requires a valid, non-moved-from wing and its validated simple clockwise airfoil boundary.
+
+### Boundary and extrusion
+
+Both stored surfaces run LE to TE. Append the upper surface, then traverse the lower surface backwards. Omit the shared LE and omit the lower TE only when both TE coordinates exactly match. A blunt TE retains both endpoints and the connecting edge. The result is a clockwise polygon when viewed from +Z. No tolerance-based vertex merging is performed.
+
+Let n be the number of unique boundary positions after this endpoint handling, c the physical chord and b the span. Each normalized point (x,y) produces two physical vertices:
+
+- Negative tip: (cx, cy, -b/2), index i.
+- Positive tip: (cx, cy, +b/2), index i+n.
+
+For each boundary edge i to j=(i+1) mod n, the four corresponding tip vertices form a rectangular side face. Two triangles (i, i+n, j) and (j, i+n, j+n) cover it. The right-hand rule gives an outward normal because the polygon interior lies to the right of each clockwise edge.
+
+### Ear clipping and cap orientation
+
+A fan from one vertex can cross the exterior of a concave polygon. Ear clipping instead finds a convex corner whose triangle contains no other remaining boundary vertex, removes that corner from the active index list, and repeats. The original vertex indices are retained.
+
+For consecutive points A, B, C, compute the scalar cross product of B-A and C-B. A negative result means a clockwise turn and hence a strictly convex corner for this boundary. Zero means collinear and is not accepted as an ear. To test a point P against a clockwise triangle, compute the cross product of each directed edge with the vector from its start to P. All three results must be nonpositive for P to be inside or on the boundary. Including points on the edges prevents clipping across another retained boundary vertex. The final three vertices must also form a strictly clockwise triangle.
+
+A clockwise cap triangle has normal toward -Z, so its order is retained at the negative tip. At the positive tip, add n to each index and swap the last two indices to reverse the normal. Both caps use the same triangulation.
+
+### Counts and physical checks
+
+A simple n-vertex polygon has n-2 cap triangles. The closed extrusion therefore contains 2n vertices and 2n + 2(n-2) = 4n-4 triangles. For a four-vertex diamond this means eight vertices and twelve triangles.
+
+If A is the physical section area, P its closed perimeter and b the span, the solid volume is A × b and exterior surface area is 2A + P × b. The first term covers both tips; the second covers the extruded boundary. For a diamond with normalized diagonals 1 and 0.2, chord 0.2 m and span 0.5 m, A = 0.004 m², P = 4√(0.1² + 0.02²) m, volume = 0.002 m³ and surface area ≈ 0.211961 m².
+
+The generator checks watertight indexed edges, consistent winding and finite strictly positive signed volume. Signed volume is the sum of oriented tetrahedron volumes relative to the origin; each contribution is A·(B×C)/6 for triangle positions A, B, C. The factor six combines the triangle's half-parallelogram area and the pyramid's one-third height factor. A closed outward-oriented surface has positive total volume. Taking an absolute value before validation would hide globally reversed winding.
+
+### API and limitations
+
+| Function | Responsibility |
+| --- | --- |
+| generateBoundary | Extract normalized clockwise boundary |
+| isConvex | Strict clockwise orientation test |
+| isPointInTriangle | Inclusive clockwise triangle containment |
+| isEar | Check convexity and all other active vertices |
+| triangulateBoundary | Ear clipping using original indices |
+| generate | Scale, extrude, cap and validate the mesh |
+
+Only generate is public. Boundary extraction and extrusion are O(n); ear clipping is O(n³) worst case because each candidate may scan all active vertices and each clipping step may scan all candidates. Auxiliary storage is O(n), as is the output. Mesh edge checks add O(n log n) time. Failure to find an ear, invalid final triangle or failed final validation throws std::runtime_error; Mesh insertion and allocation exceptions may propagate. Exact floating-point orientation comparisons can be unreliable near degeneracy; finite dimensions can still overflow or underflow intermediate arithmetic. No general geometric intersection validator, mesh quality optimization, mounting hole, STL export or aerodynamic solver is implemented here.

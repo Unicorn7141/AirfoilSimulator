@@ -17,7 +17,7 @@ Root of the C++ include tree and home of the GUI entry point.
 ```text
 core/math      Vector2, Vector3, constants         (header-only, no deps)
    ▲
-core/geometry  Airfoil, NACA4, Wing, Mesh          (math)
+core/geometry  Airfoil, NACA4, Wing, Mesh, WingMeshGenerator (math)
    ▲
 core/io        AirfoilIO, AirfoilLib               (geometry, filesystem)
                AirfoilLib -> AirfoilIO             (single DAT format)
@@ -25,7 +25,7 @@ core/io        AirfoilIO, AirfoilLib               (geometry, filesystem)
 main.cpp       Qt Widgets placeholder              (Qt6 only; links core but includes none of it)
 ```
 
-Dependencies point toward the math and geometry foundations: geometry uses math, `AirfoilIO` serializes validated geometry, and `AirfoilLib` adds directory management around `AirfoilIO`. `Wing` owns an `Airfoil` and converts normalized section coordinates into physical 3D sections; it does not create a mesh. `Mesh` independently owns physical vertices and indexed faces, computes geometric properties and checks edge incidence and winding. A future generator will connect the two models. None of `core/` depends on Qt. The GUI target links the core, but its current placeholder does not instantiate the library.
+Dependencies point toward the math and geometry foundations: geometry uses math, `AirfoilIO` serializes validated geometry, and `AirfoilLib` adds directory management around `AirfoilIO`. `Wing` owns an `Airfoil` and converts normalized section coordinates into physical 3D sections; it does not create a mesh. `Mesh` independently owns physical vertices and indexed faces, computes geometric properties and checks edge incidence and winding. `WingMeshGenerator` connects the two models by building a closed indexed surface from the wing boundary. None of `core/` depends on Qt. The GUI target links the core, but its current placeholder does not instantiate the library.
 
 ### File persistence
 
@@ -42,6 +42,8 @@ See [I/O contracts](core/io/README.md) for filesystem assumptions and [the roadm
 - Units: radians internally; airfoil coordinates normalized by chord $c$; physical lengths $= c \bar\ell$ and areas $= c^2\bar A$.
 - Frame: right-handed Cartesian. For airfoils, $+x$ runs from the LE to the TE and $+y$ points up (geometric upper direction; suction and pressure depend on the flow). For wings, Z is spanwise, centered at zero, with tips at ±span/2.
 - Numerical geometry uses `double`. See the geometry and I/O READMEs for the checks that use tolerances.
+
+A normalized coordinate is a fraction of chord, not a length in metres. Multiplying both coordinates by chord scales every length by chord and every section area by chord squared. Extruding that section along span gives volume = section area × span. For example, a 0.004 m² section extruded 0.5 m encloses 0.002 m³. The mesh is a surface representation of that volume; it does not calculate airflow.
 
 See each subfolder README for the formulas.
 

@@ -4,7 +4,7 @@ A C++20 desktop application under development for designing airfoils, analyzing 
 
 The project aims to connect mathematical airfoil geometry, aerodynamic simulation, and physical experimentation in a single application. Its computational core is independent of Qt so that numerical algorithms can be tested and developed separately from the graphical interface.
 
-**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, directory-based airfoil library, rectangular wing geometry, indexed triangular meshes, and unit-testing infrastructure are implemented. The core can now generate, import, save, list, reopen, and remove airfoil profiles. Automatic selection of a default storage location, mesh generation, aerodynamic analysis, interactive visualization, and wing export remain planned.
+**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, directory-based airfoil library, rectangular wing geometry, indexed triangular meshes, and unit-testing infrastructure are implemented. The core can now generate, import, save, list, reopen, and remove airfoil profiles. Automatic selection of a default storage location, aerodynamic analysis, interactive visualization, and wing export remain planned.
 
 ## Features and roadmap
 
@@ -23,7 +23,8 @@ The project aims to connect mathematical airfoil geometry, aerodynamic simulatio
 - [ ] Application-managed default storage directory and graphical library browser
 - [x] Three-dimensional rectangular wing geometry and unit tests
 - [x] Indexed triangular mesh storage, geometric queries and edge validation
-- [ ] Triangulated wing mesh generation and interactive 3D preview
+- [x] Triangulated wing mesh generation with closed end caps and topology validation
+- [ ] Interactive 3D preview
 - [ ] Flow conditions and aerodynamic analysis
 - [ ] Pressure, velocity, and airflow visualization
 - [ ] Qt Widgets interface for interactive airfoil design
@@ -65,7 +66,9 @@ AirfoilSimulator/
 │       │   ├── wing.h
 │       │   ├── wing.cpp
 │       │   ├── mesh.h
-│       │   └── mesh.cpp
+│       │   ├── mesh.cpp
+│       │   ├── wingmeshgenerator.h
+│       │   └── wingmeshgenerator.cpp
 │       ├── io/
 │       │   ├── airfoilio.h
 │       │   ├── airfoilio.cpp
@@ -84,7 +87,8 @@ AirfoilSimulator/
 │   │   ├── airfoil_test.cpp
 │   │   ├── naca4_test.cpp
 │   │   ├── wing_test.cpp
-│   │   └── mesh_test.cpp
+│   │   ├── mesh_test.cpp
+│   │   └── wingmeshgenerator_test.cpp
 │   └── io/
 │       ├── airfoilio_test.cpp
 │       └── airfoillib_test.cpp
@@ -167,15 +171,32 @@ To add an external DAT file to the library, import it with `AirfoilIO::importDAT
 
 ## Rectangular wing geometry
 
-`airfoil::geometry::Wing` extrudes a constant airfoil section along a finite positive span, centered at Z = 0. It provides aspect ratio, nominal planform area, solid volume and physical 3D upper/lower section coordinates. Both open and closed trailing edges are supported. Chord and span use the same length unit. Mesh generation, mounting holes and STL export are not implemented yet.
+`airfoil::geometry::Wing` extrudes a constant airfoil section along a finite positive span, centered at Z = 0. It provides aspect ratio, nominal planform area, solid volume and physical 3D upper/lower section coordinates. Both open and closed trailing edges are supported. Chord and span use the same length unit. Mesh generation is available separately; mounting holes and STL export are not implemented yet.
 
 See [geometry documentation](src/core/geometry/README.md#rectangular-wing-geometry) for formulas and API contracts.
 
 ## Indexed triangular meshes
 
-`airfoil::geometry::Mesh` stores physical 3D vertices and indexed triangles independently of `Wing`. It calculates face normals, triangle and surface areas, signed volume and axis-aligned bounds. Checked volume requires closed indexed edges and consistent winding. These checks do not establish a geometrically valid solid or printability. Wing-to-mesh generation remains planned.
+`airfoil::geometry::Mesh` stores physical 3D vertices and indexed triangles independently of `Wing`. It calculates face normals, triangle and surface areas, signed volume and axis-aligned bounds. Checked volume requires closed indexed edges and consistent winding. These checks do not establish a geometrically valid solid or printability. `WingMeshGenerator::generate(wing)` now constructs a closed triangular surface from a valid wing.
 
 See [mesh API and formulas](src/core/geometry/README.md#indexed-triangular-meshes).
+
+## From a profile to a solid wing
+
+An airfoil is the shape seen when a wing is cut across its span. The chord is the reference distance from the front (leading edge) to the rear (trailing edge). Span is the distance between the two wing tips. Thickness describes the separation between upper and lower surfaces; camber describes their mean position relative to the chord line. These geometric properties do not by themselves predict lift or drag.
+
+For example, a normalized point (0.5, 0.1) on a 0.2 m chord becomes (0.1 m, 0.02 m). A 0.5 m span places copies of that section at Z = -0.25 m and +0.25 m. The generator joins corresponding boundary edges with triangles and fills both tips using ear clipping (successively removing valid corner triangles).
+
+```cpp
+#include "core/geometry/naca4.h"
+#include "core/geometry/wingmeshgenerator.h"
+
+const auto foil = airfoil::geometry::NACA4::generate("2412", 0.2);
+const airfoil::geometry::Wing wing(foil, 0.5);
+const auto mesh = airfoil::geometry::WingMeshGenerator::generate(wing);
+```
+
+The mesh represents the exterior of a solid constant-section wing, not a flow simulation or a hollow printable shell. See [the generator algorithm](src/core/geometry/README.md#wing-mesh-generation) for the geometry and limitations.
 
 ## Developer documentation
 
@@ -237,7 +258,7 @@ Local IDE settings and machine-specific CMake user presets are intentionally exc
 
 ## Testing status
 
-Latest reported Windows/MinGW CTest run: **December 19, 2026** — **537 passed, 11 skipped, 0 failed (548 tests discovered)**. Reported from CLion for the Mesh milestone; skipped tests are not counted as passed.
+Latest reported Windows/MinGW CTest run: **December 19, 2026** — **615 passed, 11 skipped, 0 failed (626 tests discovered)**. Reported from CLion for the WingMeshGenerator milestone; skipped tests are not counted as passed.
 
 | Test suite | Windows test instances |
 | --- | ---: |
@@ -250,11 +271,12 @@ Latest reported Windows/MinGW CTest run: **December 19, 2026** — **537 passed,
 | AirfoilLib (including parameterized filename cases) | 111 |
 | Wing | 106 |
 | Mesh | 101 |
-| **Total** | **548** |
+| WingMeshGenerator | 78 |
+| **Total** | **626** |
 
 The DAT integration tests cover malformed files, filesystem errors, coordinate ordering, open and closed trailing edges, near-origin handling, locale independence, precision, and repeated import/export round trips. The library tests cover directory creation, filename validation, discovery, reading, no-overwrite saves, failed-export cleanup, deletion, isolation, NACA round trips, and concurrent saves.
 
-The Wing suite covers span and station validation, ownership, scaling, volume, surface generation and copy semantics. The Mesh suite covers insertion validation, normals, areas, volumes, bounds, edge incidence, winding, reservation, clearing, copying and API contracts. One extra POSIX-only filename-filtering test brings the expected source-level total to 549 on non-Windows builds; the Wing and Mesh milestones have not been reported as run on Linux. The earlier Linux run recorded in the repository documentation reported 341 passed, 1 skipped and 0 failed out of 342 discovered tests (GCC 14.2, GoogleTest 1.17.0). Some library tests conditionally skip when the test volume lacks the necessary symbolic-link capability, when no relative path between the working and temporary directories is available, or when the case-insensitive overwrite condition does not apply. See the [I/O tests](tests/io/README.md) for details. The full CLion skip messages are required to confirm individual reasons for the reported run.
+The Wing suite covers span and station validation, ownership, scaling, volume, surface generation and copy semantics. The Mesh suite covers insertion validation, normals, areas, volumes, bounds, edge incidence, winding, reservation, clearing, copying and API contracts. The WingMeshGenerator suite checks independent geometry and topology, concave and collinear boundaries, small trailing-edge gaps and dimension scaling. One extra POSIX-only filename-filtering test brings the expected source-level total to 627 on non-Windows builds; the Wing, Mesh and WingMeshGenerator milestones have not been reported as run on Linux. The earlier Linux run recorded in the repository documentation reported 341 passed, 1 skipped and 0 failed out of 342 discovered tests (GCC 14.2, GoogleTest 1.17.0). Some library tests conditionally skip when the test volume lacks the necessary symbolic-link capability, when no relative path between the working and temporary directories is available, or when the case-insensitive overwrite condition does not apply. See the [I/O tests](tests/io/README.md) for details. The full CLion skip messages are required to confirm individual reasons for the reported run.
 
 These tests verify covered mathematical, geometric, and file I/O behavior; they do not establish aerodynamic accuracy, prove race-free behavior in an untrusted directory, or validate future simulation features.
 

@@ -1,6 +1,6 @@
 # Technical debt and follow-up work
 
-This is a living list of known limitations and suggested improvements, not a list of implemented features. The initial audit covered DAT import/export; the current revision reflects the completed directory-based `AirfoilLib` implementation. The application still has no automatic default library location or graphical library workflow.
+This is a living list of known limitations and suggested improvements, not a list of implemented features. The initial audit covered DAT import/export; the current revision includes the WingMeshGenerator milestone. The application still has no automatic default library location or graphical library workflow.
 
 ## Persistent library milestone
 
@@ -32,8 +32,8 @@ The constant-section Wing model and its 106 tests are implemented. The latest re
 
 - Geometry is a straight extrusion with nominal rectangular planform; taper, sweep, twist and dihedral are not supported.
 - Extreme finite chord/span values can overflow or underflow derived dimensions or coordinates. Establish numerical bounds if needed.
-- Mesh generation must handle shared leading edges, open or closed trailing edges, unequal point counts, end caps for general simple polygons, consistent winding and watertightness. The independent Mesh container is now implemented; wing triangulation and mounting holes remain pending.
-- Add integration coverage for generated NACA sections and future mesh volume comparisons; the current Wing tests use explicit section geometry.
+- Mesh generation must handle shared leading edges, open or closed trailing edges, unequal point counts, end caps for general simple polygons, consistent winding and watertightness. The independent Mesh container is now implemented; wing triangulation is now implemented; mounting holes remain pending.
+- Add integration coverage for generated NACA sections and additional mesh volume comparisons; the current Wing tests use explicit section geometry.
 
 ## Indexed mesh milestone
 
@@ -43,10 +43,21 @@ The Mesh API and 101 tests are implemented. Latest reported Windows result: 537 
 | --- | --- | --- |
 | Geometric validity | High | Edge incidence and directed-edge uniqueness do not prove a valid solid. Opposite coincident faces can pass both checks with zero volume; self-intersections and non-manifold vertices are not detected. Add export-specific validation. |
 | Shell orientation | High | Disconnected components can have opposite orientations and cancel signed volumes. Establish shell and cavity orientation policy before export. |
-| Wing mesh generation | High | Implement shared indexed LE/TE vertices, side strips and robust cap triangulation for general simple profiles, then compare mesh volume against Wing volume. |
+| Wing mesh robustness | Medium | Basic shared endpoint handling, side strips and ear-clipped caps are implemented and tested. Investigate robust predicates, triangle quality and geometric intersection checks. |
 | Numeric stability | Medium | Finite coordinates can overflow cross products or volume sums, and small areas can underflow. Consider local reference origins, compensated sums and robust predicates. Add extreme-range tests. |
 | Mounting hole and STL | High | Implement the spanwise hole with configurable clearance and verify wall thickness, topology and export units (STL is unitless). |
 | Performance | Low | Both edge checks build ordered maps independently. Benchmark before combining or replacing them. |
+
+## Wing mesh generation milestone
+
+The generator and 78 tests are implemented. User-reported Windows results: 615 passed, 11 skipped, 0 failed, 626 discovered.
+
+- Ear clipping uses exact comparisons of floating-point cross products; near-collinear geometry may be misclassified. Investigate robust predicates and regression fixtures rather than an arbitrary global epsilon.
+- Worst-case triangulation is cubic in boundary vertex count. Benchmark dense profiles before optimizing.
+- Physical scaling and signed-volume arithmetic can overflow or underflow despite finite input dimensions. Tested scale sweeps do not establish correctness for every representable double.
+- Edge incidence, winding and positive signed volume do not prove absence of geometric intersections or guarantee printability.
+- Add NACA-to-mesh integration, representative overhanging profiles, and targeted numerical degeneracy tests.
+- Mounting-hole geometry, clearance, STL unit conversion and printable wall thickness remain separate future work.
 
 ## Mathematical and geometry correctness
 

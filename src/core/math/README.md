@@ -11,7 +11,7 @@ Header-only numerical primitives that every other part of the core library build
 | Files | `constants.h`, `vector2.h`, `vector3.h` (3 headers, 0 sources) |
 | Project dependencies | None |
 | Standard headers | `<numbers>`, `<cmath>`, `<stdexcept>` |
-| Used by | `core/geometry/airfoil.h` (`Vector2`), `core/geometry/naca4.cpp` (`constants.h`). `Vector3` is intended for the planned wing and mesh work. |
+| Used by | `core/geometry/airfoil.h` (`Vector2`), `core/geometry/naca4.cpp` (`constants.h`). `Vector3` supports the implemented wing and mesh geometry. |
 | Build | Listed in the `AirfoilSimulator_core` static library in the root `CMakeLists.txt`; C++20 required (`<numbers>`, designated initializers, defaulted `operator==`). |
 | Tests | [Math tests](../../../tests/math/README.md) |
 
@@ -26,6 +26,14 @@ Shared design conventions:
 - Thread safety: no shared or static mutable state. Distinct objects are independent, and concurrent `const` use of one object is safe.
 
 ## Mathematical basis and formulas
+
+### Reading the mathematics
+
+A vector is an ordered set of components, often used to represent a displacement. Subtracting positions B - A gives the displacement from A to B. Its magnitude is the straight-line distance: for (3, 4), the magnitude is 5 by Pythagoras. Dividing by magnitude gives a unit vector (0.6, 0.8), which retains direction but has length one.
+
+The dot product measures alignment: perpendicular vectors have zero dot product, and unit vectors pointing in the same direction have dot product one. For nonzero vectors, dividing the dot product by both magnitudes gives the cosine of their angle. The cross product of 3D vectors is perpendicular to both, with magnitude equal to the area of their parallelogram; reversing the operands reverses its direction. Half that magnitude is the area of a triangle formed by the two vectors. In 2D, the scalar cross product is the signed Z component of the corresponding 3D cross product. Its sign distinguishes left and right turns, which is useful for triangulation.
+
+Angles in radians measure arc length divided by radius: a half turn is π radians or 180 degrees. Rotation changes direction without changing length in exact arithmetic. Floating-point rounding means numerical results may differ slightly from exact formulas.
 
 ### Constants and conversions
 
@@ -105,7 +113,7 @@ $$\mathbf v' = \mathbf v\cos\theta + (\hat{\mathbf k}\times\mathbf v)\sin\theta 
 
 ### `vector3.h`
 
-- Responsibilities: provides the 3D vector type for the planned wing and mesh features.
+- Responsibilities: provides the 3D vector type for wing and mesh features.
 - API: the same arithmetic, products and metrics as `Vector2`. `cross` returns a `Vector3`. Adds `rotatedX/Y/Z(radians)` and `rotated(axis, radians)` (Rodrigues).
 - Preconditions: a non-zero divisor. Non-zero vectors for `normalized` and `angleTo`. A non-zero axis for `rotated(axis, ...)`. The axis does not need unit length.
 - Postconditions: rotations preserve magnitude, and the arbitrary-axis rotation preserves the component along the axis. Both are covered by the tests.
