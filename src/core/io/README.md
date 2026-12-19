@@ -92,7 +92,7 @@ Snapping moves the point by at most $\tau$. No other normalization is applied: n
 
 Export uses `std::numeric_limits<double>::max_digits10` (17 significant digits for IEEE-754 binary64). With correctly rounded conversions, this precision preserves the numerical value of a finite double:
 
-$$\operatorname{parse}\big(\operatorname{print}_{17}(v)\big) = v\quad\forall\, v \in \mathbb{F}_{64},\ \text{finite}$$
+For every finite binary64 value `v`, `parse(print17(v)) = v` when parsing is correctly rounded.
 
 This is numerical equality, not a guarantee of identical bits or identical file bytes. Import trims the name and snaps the LE to positive zero; the file text may be reformatted, and physical chord length must be supplied separately. Padded names therefore need not round-trip unchanged. The tests rely on coordinate-value preservation. They compare coordinates with `EXPECT_EQ` after five repeated export/import cycles of 4415 and a matrix of designations and resolutions. Numbers may be printed in scientific form (for example `1e-10`), which the importer accepts.
 

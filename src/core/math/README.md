@@ -43,27 +43,34 @@ $$\mathbf a\cdot\mathbf b = a_x b_x + a_y b_y, \qquad \mathbf a\times\mathbf b =
 
 The scalar cross product is the $z$-component of the 3D cross product. It is positive when the signed shortest rotation from $\mathbf a$ to $\mathbf b$ is strictly between $0$ and $\pi$, and it equals twice the signed triangle area. The geometry layer relies on this for orientation tests and the shoelace area.
 
-$$\lVert\mathbf a\rVert = \operatorname{hypot}(a_x, a_y), \qquad \hat{\mathbf a} = \mathbf a / \lVert\mathbf a\rVert, \qquad \mathbf a^{\perp} = (-a_y,\ a_x)$$
+$$\lVert\mathbf a\rVert = \mathrm{hypot}(a_x, a_y), \qquad \hat{\mathbf a} = \mathbf a / \lVert\mathbf a\rVert, \qquad \mathbf a^{\perp} = (-a_y,\ a_x)$$
 
 Polar angle and unsigned relative angle:
 
-$$\varphi(\mathbf a) = \operatorname{atan2}(a_y, a_x) \in [-\pi, \pi], \qquad \angle(\mathbf a, \mathbf b) = \operatorname{atan2}\big(\lvert\mathbf a\times\mathbf b\rvert,\ \mathbf a\cdot\mathbf b\big) \in [0, \pi]$$
+$$\varphi(\mathbf a) = \mathrm{atan2}(a_y, a_x) \in [-\pi, \pi], \qquad \angle(\mathbf a, \mathbf b) = \mathrm{atan2}\big(\lvert\mathbf a\times\mathbf b\rvert,\ \mathbf a\cdot\mathbf b\big) \in [0, \pi]$$
 
 Counter-clockwise rotation by $\theta$:
 
-$$\begin{pmatrix}x'\\ y'\end{pmatrix} = \begin{pmatrix}\cos\theta & -\sin\theta\\ \sin\theta & \cos\theta\end{pmatrix}\begin{pmatrix}x\\ y\end{pmatrix}$$
+```text
+x' = x cos(θ) − y sin(θ)
+y' = x sin(θ) + y cos(θ)
+```
 
 ### 3D vectors
 
-$$\mathbf a\times\mathbf b = (a_y b_z - a_z b_y,\ a_z b_x - a_x b_z,\ a_x b_y - a_y b_x), \qquad \angle(\mathbf a,\mathbf b) = \operatorname{atan2}\big(\lVert\mathbf a\times\mathbf b\rVert,\ \mathbf a\cdot\mathbf b\big)$$
+$$\mathbf a\times\mathbf b = (a_y b_z - a_z b_y,\ a_z b_x - a_x b_z,\ a_x b_y - a_y b_x), \qquad \angle(\mathbf a,\mathbf b) = \mathrm{atan2}\big(\lVert\mathbf a\times\mathbf b\rVert,\ \mathbf a\cdot\mathbf b\big)$$
 
 Principal-axis rotations (right-hand rule, $c = \cos\theta$, $s = \sin\theta$):
 
-$$R_x = \begin{pmatrix}1&0&0\\0&c&-s\\0&s&c\end{pmatrix},\quad R_y = \begin{pmatrix}c&0&s\\0&1&0\\-s&0&c\end{pmatrix},\quad R_z = \begin{pmatrix}c&-s&0\\s&c&0\\0&0&1\end{pmatrix}$$
+| Rotation | Result for input `(x, y, z)` |
+| --- | --- |
+| About x | `(x, cy − sz, sy + cz)` |
+| About y | `(cx + sz, y, −sx + cz)` |
+| About z | `(cx − sy, sx + cy, z)` |
 
 Arbitrary axis (Rodrigues' rotation formula), with $\hat{\mathbf k} = \mathbf k/\lVert\mathbf k\rVert$:
 
-$$\mathbf v' = \mathbf v\cos\theta + (\hat{\mathbf k}\times\mathbf v)\sin\theta + \hat{\mathbf k}\,(\hat{\mathbf k}\cdot\mathbf v)(1-\cos\theta)$$
+$$\mathbf v' = \mathbf v\cos\theta + (\hat{\mathbf k}\times\mathbf v)\sin\theta + \hat{\mathbf k} (\hat{\mathbf k}\cdot\mathbf v)(1-\cos\theta)$$
 
 ### Edge cases and numerical stability
 

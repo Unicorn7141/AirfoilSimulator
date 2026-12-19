@@ -26,17 +26,17 @@ Shared fixtures in `airfoil_test.cpp`: `chord = 0.2` (metres), `tolerance = 1e-1
 
 The expected values in the tests follow from elementary geometry.
 
-- Diamond area, with diagonals $1$ and $0.25$: $\bar A = \tfrac12(1)(0.25) = 0.125$, so $A = 0.125\,c^2 = 0.005$.
+- Diamond area, with diagonals $1$ and $0.25$: $\bar A = \tfrac12(1)(0.25) = 0.125$, so $A = 0.125 c^2 = 0.005$.
 - Triangle area, with base $0.25$ at $x=1$ and height $1$: $\bar A = 0.125$, again $A = 0.005$.
-- Diamond perimeter: $P = 4\sqrt{0.5^2 + 0.125^2}\;c$. Open triangle: $P = \big(2\sqrt{1 + 0.125^2} + 0.25\big)c$.
+- Diamond perimeter: $P = 4\sqrt{0.5^2 + 0.125^2} c$. Open triangle: $P = \big(2\sqrt{1 + 0.125^2} + 0.25\big)c$.
 - Tilted TE at $x = 1$: the upper segment gives $\bar y = 0.125/1.125 = 1/9$, and the closing segment from $(1.125, 0.125)$ to $(0.875,-0.125)$ crosses $x = 1$ at $\bar y = 0$. So $t = c/9$ and $z = c/18$.
-- Negative camber at $x = 0.25$: the upper envelope is $0.0625$ and the lower is $-0.25$, so $z = \tfrac12(0.0625 - 0.25)\,c = -0.01875$.
+- Negative camber at $x = 0.25$: the upper envelope is $0.0625$ and the lower is $-0.25$, so $z = \tfrac12(0.0625 - 0.25) c = -0.01875$.
 - Scaling: thickness, camber and perimeter scale linearly with $c$, and area scales with $c^2$.
 
 NACA checks:
 
 - Cosine spacing for $N = 5$: $x_1 = (1 - \cos\frac{\pi}{4})/2 = 0.1464466094$, $x_2 = 0.5$, $x_3 = 0.8535533906$.
-- 0012 symmetry: $\mathbf u_i = (l_{i,x}, -l_{i,y})$ to $10^{-12}$, and the maximum thickness is $0.12\,c = 0.012$ within $2\times10^{-5}$.
+- 0012 symmetry: $\mathbf u_i = (l_{i,x}, -l_{i,y})$ to $10^{-12}$, and the maximum thickness is $0.12 c = 0.012$ within $2\times10^{-5}$.
 - 2412 camber recovery: averaging each upper and lower pair cancels the normal offset, $\tfrac12(\mathbf u_i + \mathbf l_i) = (x_i, y_c(x_i))$. The test expects a maximum of $0.02$ (within $2\times10^{-6}$) near $x = 0.4$ (within $0.006$).
 - Open 2412 TE gap: $2 \cdot 5t \cdot 0.0021 \cdot c = 0.021 \cdot 0.12 \cdot 0.1 = 0.000252$.
 

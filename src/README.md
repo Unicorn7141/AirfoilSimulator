@@ -30,7 +30,7 @@ Core dependencies point down the stack, and none of `core/` depends on Qt. That 
 
 `main.cpp` contains no mathematics. The library-wide conventions are:
 
-- Units: radians internally; airfoil coordinates normalized by chord $c$; physical lengths $= c\,\bar\ell$ and areas $= c^2\bar A$.
+- Units: radians internally; airfoil coordinates normalized by chord $c$; physical lengths $= c \bar\ell$ and areas $= c^2\bar A$.
 - Frame: right-handed Cartesian. For airfoils, $+x$ runs from the LE to the TE and $+y$ points up (geometric upper direction; suction and pressure depend on the flow).
 - Numerical geometry uses `double`. See the geometry and I/O READMEs for the checks that use tolerances.
 

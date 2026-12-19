@@ -22,7 +22,7 @@ GoogleTest suites for [`src/core/io`](../../src/core/io/README.md).
 ## Mathematical basis and formulas
 
 - Reference diamond (`diamondDAT`): diagonals $1.0$ and $0.12$, chord $0.2$. File order is upper TE, LE, lower TE.
-- Numerical round trip: writing binary64 values with 17 significant digits and correctly rounded parsing makes $\operatorname{parse}(\operatorname{print}_{17}(v)) = v$ for every finite double. The tests check this with exact equality:
+- Numerical round trip: writing binary64 values with 17 significant digits and correctly rounded parsing makes `parse(print17(v)) = v` for every finite double. The tests check this with exact equality:
   - once, for open and closed 0012 and 2412;
   - across the matrix $\{0006, 0018, 2412, 4415\} \times \{\text{open}, \text{closed}\} \times N \in \{3, 17, 73, 301\}$ at $c = 1.25$;
   - five times in a row for 4415, to show that error does not accumulate.

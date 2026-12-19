@@ -53,7 +53,7 @@ Thread safety: all `NACA4` functions and all `Airfoil` `const` members are safe 
 
 Coordinates are normalized by chord $c$: $\bar x = x/c$, $\bar y = y/c$, with the LE at $(0,0)$ and the nominal TE at $(1,0)$, $+\bar y$ up. Results are scaled on the way out:
 
-$$t_{\text{phys}} = c\,\bar t,\qquad z_{\text{phys}} = c\,\bar z,\qquad A_{\text{phys}} = c^2\,\bar A,\qquad P_{\text{phys}} = c\,\bar P$$
+$$t_{\text{phys}} = c \bar t,\qquad z_{\text{phys}} = c \bar z,\qquad A_{\text{phys}} = c^2 \bar A,\qquad P_{\text{phys}} = c \bar P$$
 
 The unit of $c$ (metres in the tests) becomes the unit of every result.
 
@@ -105,15 +105,18 @@ Designation $MPTT$: $m = M/100$, $p = P/10$, $t = TT/100$.
 
 Thickness (half-thickness) distribution:
 
-$$y_t(x) = 5t\left(0.2969\sqrt{x} - 0.1260\,x - 0.3516\,x^2 + 0.2843\,x^3 + a_4\,x^4\right)$$
+$$y_t(x) = 5t\left(0.2969\sqrt{x} - 0.1260 x - 0.3516 x^2 + 0.2843 x^3 + a_4 x^4\right)$$
 
-$$a_4 = \begin{cases}-0.1036 & \text{closed TE } (y_t(1) = 0)\\ -0.1015 & \text{open TE } (y_t(1) = 0.0105\,t)\end{cases}$$
+For a closed trailing edge, use `a₄ = −0.1036` and `yₜ(1) = 0`. For an open trailing edge, use `a₄ = −0.1015` and `yₜ(1) = 0.0105t`.
 
-So an open TE has a total gap of $0.021\,t$ along the normal. For 2412 at $c = 0.1$ m, that is $0.000252$ m, which is the value in `OpenCamberedTrailingEdgeUsesEndpointDistance`.
+So an open TE has a total gap of $0.021 t$ along the normal. For 2412 at $c = 0.1$ m, that is $0.000252$ m, which is the value in `OpenCamberedTrailingEdgeUsesEndpointDistance`.
 
 Mean camber line and slope (for symmetric sections, $m=0$ and both quantities are defined as zero without division by $p$):
 
-$$y_c = \begin{cases}\dfrac{m}{p^2}\left(2px - x^2\right) & 0 \le x \le p\\[2mm] \dfrac{m}{(1-p)^2}\left(1 - 2p + 2px - x^2\right) & p < x \le 1\end{cases} \qquad \frac{dy_c}{dx} = \begin{cases}\dfrac{2m}{p^2}(p - x)\\[2mm] \dfrac{2m}{(1-p)^2}(p - x)\end{cases}$$
+| Chord station | Mean camber `y_c` | Slope `dy_c/dx` |
+| --- | --- | --- |
+| `0 ≤ x ≤ p` | `(m / p²) × (2px − x²)` | `(2m / p²) × (p − x)` |
+| `p < x ≤ 1` | `[m / (1 − p)²] × (1 − 2p + 2px − x²)` | `[2m / (1 − p)²] × (p − x)` |
 
 Thickness applied perpendicular to the camber line, with $\theta = \arctan(dy_c/dx)$:
 
@@ -157,7 +160,7 @@ This clusters points near the LE and TE, where curvature is highest. For $N = 5$
 | `getThicknessAt` / `getCamberAt` | $\bar x \in [0,1]$ | chord-scaled vertical measure | $O(N)$ | `invalid_argument` if out of range or NaN; `domain_error` if non-finite or missing vertical bounds result (e.g. extreme arithmetic) |
 | `getMaxThickness` / `getMaxCamber` | invariants | largest sampled thickness / signed camber magnitude; global exactness caveat above | $O(N^2)$ | same errors as vertical queries |
 | `getArea` | invariants | $c^2\lvert\bar A_s\rvert$ | $O(N)$ | `std::terminate` on a moved-from object (`noexcept` plus `.at()`) |
-| `getPerimeter` | invariants | $c\,\bar P$, including the TE gap | $O(N)$ | UB on a moved-from object (`back()` of an empty vector) |
+| `getPerimeter` | invariants | $c \bar P$, including the TE gap | $O(N)$ | UB on a moved-from object (`back()` of an empty vector) |
 
 The `getPointCount()` result counts the shared LE twice, and a closed TE twice. The diamond test profile therefore reports 6 points for a 4-vertex polygon.
 
