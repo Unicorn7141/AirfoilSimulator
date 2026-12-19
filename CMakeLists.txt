@@ -42,6 +42,8 @@ add_library(AirfoilSimulator_core STATIC
         src/core/geometry/wing.h
         src/core/geometry/mesh.cpp
         src/core/geometry/mesh.h
+        src/core/geometry/wingmeshgenerator.cpp
+        src/core/geometry/wingmeshgenerator.h
 )
 
 target_include_directories(AirfoilSimulator_core PUBLIC
