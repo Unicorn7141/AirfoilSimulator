@@ -4,7 +4,7 @@ A C++20 desktop application under development for designing airfoils, analyzing 
 
 The project aims to connect mathematical airfoil geometry, aerodynamic simulation, and physical experimentation in a single application. Its computational core is independent of Qt so that numerical algorithms can be tested and developed separately from the graphical interface.
 
-**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, directory-based airfoil library, rectangular wing geometry, and unit-testing infrastructure are implemented. The core can now generate, import, save, list, reopen, and remove airfoil profiles. Automatic selection of a default storage location, mesh generation, aerodynamic analysis, interactive visualization, and wing export remain planned.
+**Status:** Early development (v0.1.0). The mathematical foundation, generic airfoil geometry, NACA four-digit generator, DAT file import/export, directory-based airfoil library, rectangular wing geometry, indexed triangular meshes, and unit-testing infrastructure are implemented. The core can now generate, import, save, list, reopen, and remove airfoil profiles. Automatic selection of a default storage location, mesh generation, aerodynamic analysis, interactive visualization, and wing export remain planned.
 
 ## Features and roadmap
 
@@ -22,6 +22,7 @@ The project aims to connect mathematical airfoil geometry, aerodynamic simulatio
 - [x] Library filename validation, staged saves, and filesystem/integration tests
 - [ ] Application-managed default storage directory and graphical library browser
 - [x] Three-dimensional rectangular wing geometry and unit tests
+- [x] Indexed triangular mesh storage, geometric queries and edge validation
 - [ ] Triangulated wing mesh generation and interactive 3D preview
 - [ ] Flow conditions and aerodynamic analysis
 - [ ] Pressure, velocity, and airflow visualization
@@ -62,7 +63,9 @@ AirfoilSimulator/
 │       │   ├── naca4.h
 │       │   ├── naca4.cpp
 │       │   ├── wing.h
-│       │   └── wing.cpp
+│       │   ├── wing.cpp
+│       │   ├── mesh.h
+│       │   └── mesh.cpp
 │       ├── io/
 │       │   ├── airfoilio.h
 │       │   ├── airfoilio.cpp
@@ -80,7 +83,8 @@ AirfoilSimulator/
 │   ├── geometry/
 │   │   ├── airfoil_test.cpp
 │   │   ├── naca4_test.cpp
-│   │   └── wing_test.cpp
+│   │   ├── wing_test.cpp
+│   │   └── mesh_test.cpp
 │   └── io/
 │       ├── airfoilio_test.cpp
 │       └── airfoillib_test.cpp
@@ -167,6 +171,12 @@ To add an external DAT file to the library, import it with `AirfoilIO::importDAT
 
 See [geometry documentation](src/core/geometry/README.md#rectangular-wing-geometry) for formulas and API contracts.
 
+## Indexed triangular meshes
+
+`airfoil::geometry::Mesh` stores physical 3D vertices and indexed triangles independently of `Wing`. It calculates face normals, triangle and surface areas, signed volume and axis-aligned bounds. Checked volume requires closed indexed edges and consistent winding. These checks do not establish a geometrically valid solid or printability. Wing-to-mesh generation remains planned.
+
+See [mesh API and formulas](src/core/geometry/README.md#indexed-triangular-meshes).
+
 ## Developer documentation
 
 - [Source architecture](src/README.md)
@@ -227,7 +237,7 @@ Local IDE settings and machine-specific CMake user presets are intentionally exc
 
 ## Testing status
 
-Latest reported Windows/MinGW CTest run: **December 19, 2026** — **436 passed, 11 skipped, 0 failed (447 tests discovered)**. Reported from CLion for the rectangular wing milestone; skipped tests are not counted as passed.
+Latest reported Windows/MinGW CTest run: **December 19, 2026** — **537 passed, 11 skipped, 0 failed (548 tests discovered)**. Reported from CLion for the Mesh milestone; skipped tests are not counted as passed.
 
 | Test suite | Windows test instances |
 | --- | ---: |
@@ -239,11 +249,12 @@ Latest reported Windows/MinGW CTest run: **December 19, 2026** — **436 passed,
 | AirfoilIO | 58 |
 | AirfoilLib (including parameterized filename cases) | 111 |
 | Wing | 106 |
-| **Total** | **447** |
+| Mesh | 101 |
+| **Total** | **548** |
 
 The DAT integration tests cover malformed files, filesystem errors, coordinate ordering, open and closed trailing edges, near-origin handling, locale independence, precision, and repeated import/export round trips. The library tests cover directory creation, filename validation, discovery, reading, no-overwrite saves, failed-export cleanup, deletion, isolation, NACA round trips, and concurrent saves.
 
-The Wing suite covers span and station validation, ownership, scaling, volume, surface generation and copy semantics. One extra POSIX-only filename-filtering test brings the expected source-level total to 448 on non-Windows builds; the Wing milestone has not been reported as run on Linux. The earlier Linux run recorded in the repository documentation reported 341 passed, 1 skipped and 0 failed out of 342 discovered tests (GCC 14.2, GoogleTest 1.17.0). Some library tests conditionally skip when the test volume lacks the necessary symbolic-link capability, when no relative path between the working and temporary directories is available, or when the case-insensitive overwrite condition does not apply. See the [I/O tests](tests/io/README.md) for details. The full CLion skip messages are required to confirm individual reasons for the reported run.
+The Wing suite covers span and station validation, ownership, scaling, volume, surface generation and copy semantics. The Mesh suite covers insertion validation, normals, areas, volumes, bounds, edge incidence, winding, reservation, clearing, copying and API contracts. One extra POSIX-only filename-filtering test brings the expected source-level total to 549 on non-Windows builds; the Wing and Mesh milestones have not been reported as run on Linux. The earlier Linux run recorded in the repository documentation reported 341 passed, 1 skipped and 0 failed out of 342 discovered tests (GCC 14.2, GoogleTest 1.17.0). Some library tests conditionally skip when the test volume lacks the necessary symbolic-link capability, when no relative path between the working and temporary directories is available, or when the case-insensitive overwrite condition does not apply. See the [I/O tests](tests/io/README.md) for details. The full CLion skip messages are required to confirm individual reasons for the reported run.
 
 These tests verify covered mathematical, geometric, and file I/O behavior; they do not establish aerodynamic accuracy, prove race-free behavior in an untrusted directory, or validate future simulation features.
 

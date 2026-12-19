@@ -17,7 +17,7 @@ Root of the C++ include tree and home of the GUI entry point.
 ```text
 core/math      Vector2, Vector3, constants         (header-only, no deps)
    ▲
-core/geometry  Airfoil, NACA4, Wing                (math)
+core/geometry  Airfoil, NACA4, Wing, Mesh          (math)
    ▲
 core/io        AirfoilIO, AirfoilLib               (geometry, filesystem)
                AirfoilLib -> AirfoilIO             (single DAT format)
@@ -25,7 +25,7 @@ core/io        AirfoilIO, AirfoilLib               (geometry, filesystem)
 main.cpp       Qt Widgets placeholder              (Qt6 only; links core but includes none of it)
 ```
 
-Dependencies point toward the math and geometry foundations: geometry uses math, `AirfoilIO` serializes validated geometry, and `AirfoilLib` adds directory management around `AirfoilIO`. `Wing` owns an `Airfoil` and converts normalized section coordinates into physical 3D sections; it does not create a mesh. None of `core/` depends on Qt. The GUI target links the core, but its current placeholder does not instantiate the library.
+Dependencies point toward the math and geometry foundations: geometry uses math, `AirfoilIO` serializes validated geometry, and `AirfoilLib` adds directory management around `AirfoilIO`. `Wing` owns an `Airfoil` and converts normalized section coordinates into physical 3D sections; it does not create a mesh. `Mesh` independently owns physical vertices and indexed faces, computes geometric properties and checks edge incidence and winding. A future generator will connect the two models. None of `core/` depends on Qt. The GUI target links the core, but its current placeholder does not instantiate the library.
 
 ### File persistence
 

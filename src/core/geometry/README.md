@@ -1,15 +1,15 @@
-# `src/core/geometry` - Airfoil, NACA Generator and Wing Geometry
+# `src/core/geometry` - Airfoil, NACA Generator, Wing and Mesh Geometry
 
-The validated 2D airfoil representation, NACA four-digit section generator and constant-section 3D wing model.
+The validated 2D airfoil representation, NACA four-digit section generator and constant-section 3D wing model and indexed triangular mesh.
 
 ## Operation and overview
 
 | Item | Value |
 | --- | --- |
-| Role | Owns the airfoil data model and its invariants; produces airfoils analytically |
+| Role | Owns airfoil, wing and mesh data models and their invariants; produces airfoils analytically |
 | Namespace | `airfoil::geometry` |
-| Files | `airfoil.h`, `airfoil.cpp`, `naca4.h`, `naca4.cpp`, `wing.h`, `wing.cpp` (3 headers, 3 sources) |
-| Project dependencies | `core/math/vector2.h` (both), `core/math/constants.h` (`naca4.cpp`), `core/math/vector3.h` (`wing.h`) |
+| Files | `airfoil.h`, `airfoil.cpp`, `naca4.h`, `naca4.cpp`, `wing.h`, `wing.cpp`, `mesh.h`, `mesh.cpp` (4 headers, 4 sources) |
+| Project dependencies | `core/math/vector2.h` (both), `core/math/constants.h` (`naca4.cpp`), `core/math/vector3.h` (`wing.h`, `mesh.h`) |
 | Used by | `core/io/airfoilio.*`, `core/io/airfoillib.*`, `tests/geometry/*`, `tests/io/airfoilio_test.cpp`, `tests/io/airfoillib_test.cpp` |
 | Build | Part of the `AirfoilSimulator_core` static library; include root is `src/` (so includes read `"core/..."`) |
 | Tests | [Geometry tests](../../../tests/geometry/README.md) and [IO tests](../../../tests/io/README.md) |
@@ -212,3 +212,33 @@ Surface queries return independent vectors in the original LE-to-TE order. They 
 | `setAirfoil` | Replaces owned section by move; copying an lvalue argument can throw before entry | O(N) copy or O(1) move |
 
 The private `generateSurfaceAt` shares validation and coordinate conversion between both surface queries. Here N denotes the relevant number of section points. The class assumes a valid, non-moved-from airfoil. Finite inputs do not guarantee finite derived products at extreme magnitudes. Concurrent const access requires no concurrent mutation. Mesh generation and export remain separate future operations.
+
+### Indexed triangular meshes
+
+`Mesh` is a Qt-independent value type owning vectors of physical `Vector3` vertices and `Triangle` records. Each triangle contains three zero-based vertex indices (`a`, `b`, `c`) in winding order. `BoundingBox` contains componentwise minimum and maximum coordinates. No unit conversion, vertex welding or automatic triangulation occurs.
+
+For vertex positions $a,b,c$, the oriented cross product is $q=(b-a)\\times(c-a)$. Its magnitude is twice the triangle area; the unit normal is $q/\\lVert q\\rVert$. Reversing two indices reverses the normal but preserves area. Surface area sums all stored triangle areas, including duplicate faces.
+
+The signed volume is $V_s=\\frac16\\sum a\\cdot(b\\times c)$, the sum of oriented tetrahedral volumes relative to the origin. For a valid closed outward-oriented solid it is positive, and reversing every face negates it. Open meshes have no guaranteed physical volume; cancellation and overflow are possible. Checked volume returns $|V_s|$ after the edge checks and a finite-result check.
+
+### `mesh.h` and `mesh.cpp`
+
+| API | Contract | Complexity |
+| --- | --- | --- |
+| `Mesh()` | Default constructs two empty vectors | O(1) |
+| `addVertex(vertex)` | Appends finite coordinates; returns index; rejects nonfinite components with `invalid_argument` | Amortized O(1) |
+| `addTriangle(triangle)` | Checks indices first (`out_of_range`), then distinct indices and finite nonzero cross magnitude (`invalid_argument`); returns index | Amortized O(1) |
+| `getVertices()`, `getTriangles()` | Const references to owned vectors | O(1) |
+| `getVertexCount()`, `getTriangleCount()`, `isEmpty()` | Counts and whether both containers are empty | O(1) |
+| `getTriangleNormal(index)`, `getTriangleArea(index)` | Unit normal or area; invalid index throws `out_of_range` | O(1) |
+| `getSurfaceArea()`, `getSignedVolume()` | Unchecked sums; zero for no faces | O(T) |
+| `getVolume()` | Requires watertightness and consistent winding (`domain_error`); nonfinite signed volume throws `overflow_error` | O(T log T) |
+| `getBounds()` | Axis-aligned bounds of all vertices, including unused ones; no vertices throws `domain_error` | O(V) |
+| `isWatertight()` | False for no faces; every unordered indexed edge must occur exactly twice | O(T log T) |
+| `hasConsistentWinding()` | Every directed indexed edge occurs at most once; true for empty meshes | O(T log T) |
+| `reserve(vertexCount, triangleCount)` | Reserves capacity without changing counts; allocation/length errors may propagate | O(V+T) worst case |
+| `clear()` | Removes faces and vertices, retains capacity | O(V+T) upper bound |
+
+V and T denote vertex and triangle counts. Edge checks use ordered maps with O(T) auxiliary storage. The private cross-product and triangle-area helpers assume validated indices. Insertion validates before modifying geometry; duplicate positions and duplicate faces are allowed. Vector growth can invalidate element references and iterators; clearing invalidates references to removed elements. Copies own independent storage. A failed second reservation can leave the first capacity increased. Concurrent reads require no concurrent mutation.
+
+The edge tests are combinatorial, not geometric: they do not detect self-intersections, coincident opposite faces, non-manifold vertices, disconnected shell orientation or zero enclosed volume. Extreme finite coordinates can overflow or underflow intermediate arithmetic; even halving a positive cross magnitude can underflow. See [technical debt](../../../docs/technical-debt.md) before using these checks as export validation.

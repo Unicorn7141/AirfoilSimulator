@@ -18,6 +18,7 @@ namespace airfoil::geometry {
         const auto &b = vertices[triangle.b];
         const auto &c = vertices[triangle.c];
 
+        // Right-hand rule: magnitude equals twice the face area.
         return (b - a).cross(c - a);
     }
 
@@ -42,6 +43,7 @@ namespace airfoil::geometry {
         if (triangle.a == triangle.b || triangle.c == triangle.b || triangle.a == triangle.c)
             throw std::invalid_argument("Mesh: triangle indices must be distinct");
 
+        // Reject degenerate or nonfinite computed cross products before insertion.
         const auto normal = calculateTriangleCrossProduct(triangle);
         const auto magnitude = normal.magnitude();
 
@@ -90,6 +92,7 @@ namespace airfoil::geometry {
             const auto &b = vertices[triangle.b];
             const auto &c = vertices[triangle.c];
 
+            // Six times the signed volume of the tetrahedron with the origin.
             volume += a.dot(b.cross(c));
         }
 
@@ -109,6 +112,7 @@ namespace airfoil::geometry {
     BoundingBox Mesh::getBounds() const {
         if (vertices.empty()) throw std::domain_error("Mesh: cannot calculate bounds without vertices");
 
+        // Seed with an actual vertex rather than assuming the origin is inside.
         BoundingBox bounds{.min = vertices.front(), .max = vertices.front()};
 
         for (const auto& vertex : vertices) {
@@ -129,6 +133,7 @@ namespace airfoil::geometry {
 
         std::map<std::pair<std::size_t, std::size_t>, std::size_t> edgeCounts;
         for (const auto &[ta, tb, tc]: triangles) {
+            // Canonicalize endpoints so opposite directions share one key.
             ++edgeCounts[std::minmax(ta, tb)];
             ++edgeCounts[std::minmax(tb, tc)];
             ++edgeCounts[std::minmax(tc, ta)];
@@ -143,6 +148,7 @@ namespace airfoil::geometry {
         std::map<std::pair<std::size_t, std::size_t>, std::size_t> edgeCounts;
 
         for (const auto &[ta, tb, tc]: triangles) {
+            // Preserve direction: adjacent consistently wound faces use opposite edges.
             ++edgeCounts[{ta, tb}];
             ++edgeCounts[{tb, tc}];
             ++edgeCounts[{tc, ta}];

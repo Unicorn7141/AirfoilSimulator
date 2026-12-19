@@ -32,8 +32,21 @@ The constant-section Wing model and its 106 tests are implemented. The latest re
 
 - Geometry is a straight extrusion with nominal rectangular planform; taper, sweep, twist and dihedral are not supported.
 - Extreme finite chord/span values can overflow or underflow derived dimensions or coordinates. Establish numerical bounds if needed.
-- Mesh generation must handle shared leading edges, open or closed trailing edges, unequal point counts, end caps for general simple polygons, consistent winding and watertightness. No mesh or mounting-hole implementation is included in this milestone.
+- Mesh generation must handle shared leading edges, open or closed trailing edges, unequal point counts, end caps for general simple polygons, consistent winding and watertightness. The independent Mesh container is now implemented; wing triangulation and mounting holes remain pending.
 - Add integration coverage for generated NACA sections and future mesh volume comparisons; the current Wing tests use explicit section geometry.
+
+## Indexed mesh milestone
+
+The Mesh API and 101 tests are implemented. Latest reported Windows result: 537 passed, 11 skipped, 0 failed out of 548 discovered.
+
+| Item | Priority | Current behavior and follow-up |
+| --- | --- | --- |
+| Geometric validity | High | Edge incidence and directed-edge uniqueness do not prove a valid solid. Opposite coincident faces can pass both checks with zero volume; self-intersections and non-manifold vertices are not detected. Add export-specific validation. |
+| Shell orientation | High | Disconnected components can have opposite orientations and cancel signed volumes. Establish shell and cavity orientation policy before export. |
+| Wing mesh generation | High | Implement shared indexed LE/TE vertices, side strips and robust cap triangulation for general simple profiles, then compare mesh volume against Wing volume. |
+| Numeric stability | Medium | Finite coordinates can overflow cross products or volume sums, and small areas can underflow. Consider local reference origins, compensated sums and robust predicates. Add extreme-range tests. |
+| Mounting hole and STL | High | Implement the spanwise hole with configurable clearance and verify wall thickness, topology and export units (STL is unitless). |
+| Performance | Low | Both edge checks build ordered maps independently. Benchmark before combining or replacing them. |
 
 ## Mathematical and geometry correctness
 

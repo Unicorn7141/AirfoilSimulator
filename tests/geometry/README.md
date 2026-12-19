@@ -1,4 +1,4 @@
-# `tests/geometry` - Airfoil, NACA4 and Wing Tests
+# `tests/geometry` - Airfoil, NACA4, Wing and Mesh Tests
 
 GoogleTest suites for [`src/core/geometry`](../../src/core/geometry/README.md).
 
@@ -6,9 +6,9 @@ GoogleTest suites for [`src/core/geometry`](../../src/core/geometry/README.md).
 
 | Item | Value |
 | --- | --- |
-| Files | `airfoil_test.cpp`, `naca4_test.cpp`, `wing_test.cpp` (0 headers, 3 sources) |
-| Suites | `AirfoilTest`, `NACA4Test`, `WingTest` |
-| Under test | `geometry::Airfoil` (public API only; private helpers are exercised through the constructor), `geometry::NACA4` and `geometry::Wing` |
+| Files | `airfoil_test.cpp`, `naca4_test.cpp`, `wing_test.cpp`, `mesh_test.cpp` (0 headers, 4 sources) |
+| Suites | `AirfoilTest`, `NACA4Test`, `WingTest`, `MeshTest` |
+| Under test | `geometry::Airfoil` (public API only; private helpers are exercised through the constructor), `geometry::NACA4` `geometry::Wing` and `geometry::Mesh` |
 | Build and run | Same `AirfoilSimulator_tests` executable and CTest registration as [`tests/math`](../math/README.md) |
 
 Strategy: `airfoil_test.cpp` uses small piecewise-linear profiles whose area, perimeter, thickness and camber can be computed by hand. Results therefore check against independent values, not against the implementation. `naca4_test.cpp` checks the generator against analytic NACA properties.
@@ -67,3 +67,17 @@ See [technical debt](../../docs/technical-debt.md) for proposed coverage improve
 The open-edge volume regression uses chord 0.4 m and span 0.75 m. Upper points are (0,0), (0.3,0.15), (0.8,0.10), (1,0.03); lower points are (0,0), (0.4,-0.08), (1,-0.03). Independent trapezoid areas are 0.0225 + 0.0625 + 0.013 = 0.098 above the chord and 0.016 + 0.033 = 0.049 below. The expected physical volume is (0.098 + 0.049) × 0.4² × 0.75 = 0.01764 m³.
 
 Reported Windows milestone: 436 passed, 11 skipped, 0 failed across 447 discovered tests. Mesh topology and aerodynamic behavior are not tested by this suite.
+
+### `mesh_test.cpp`
+
+101 ordinary `MeshTest` cases exercise the public API. Fixtures construct a right triangle (legs 2 and 3), unit square, unit-coordinate tetrahedron and cubes with configurable size, translation, winding and omitted/reversed faces. Independent expected values include triangle area 3, square area 1, tetrahedron area $(3+\\sqrt3)/2$ and volume $1/6$, and cube area $6s^2$ and volume $s^3$.
+
+Coverage includes default construction, sequential indices, duplicate vertices/faces, nonfinite coordinates, invalid/repeated indices, collinear/coincident vertices, cross-product overflow, rejected-insertion state preservation, normal direction and perpendicularity, areas, signed and checked volumes, translation, bounds including unused vertices, missing faces, three-face edges, winding, reserve/clear/reuse, copy independence and const-reference/noexcept contracts. The usual absolute tolerance is 1e-12, with a tighter tolerance for the small-triangle case.
+
+Latest user-reported Windows run (December 19, 2026): 537 passed, 11 skipped, 0 failed, 548 discovered across the project. The 101 Mesh tests are registered in the shared test executable. No new execution was performed for this documentation revision.
+
+```powershell
+ctest --test-dir cmake-build-testing -R "^MeshTest\\." --output-on-failure
+```
+
+Not covered exhaustively: extreme volume arithmetic, self-intersections, non-manifold vertices, disconnected shells and future Wing-to-Mesh integration.
