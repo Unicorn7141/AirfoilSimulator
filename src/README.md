@@ -17,7 +17,7 @@ Root of the C++ include tree and home of the GUI entry point.
 ```text
 core/math      Vector2, Vector3, constants         (header-only, no deps)
    ▲
-core/geometry  Airfoil, NACA4                      (math)
+core/geometry  Airfoil, NACA4, Wing                (math)
    ▲
 core/io        AirfoilIO, AirfoilLib               (geometry, filesystem)
                AirfoilLib -> AirfoilIO             (single DAT format)
@@ -25,7 +25,7 @@ core/io        AirfoilIO, AirfoilLib               (geometry, filesystem)
 main.cpp       Qt Widgets placeholder              (Qt6 only; links core but includes none of it)
 ```
 
-Dependencies point toward the math and geometry foundations: geometry uses math, `AirfoilIO` serializes validated geometry, and `AirfoilLib` adds directory management around `AirfoilIO`. None of `core/` depends on Qt. The GUI target links the core, but its current placeholder does not instantiate the library.
+Dependencies point toward the math and geometry foundations: geometry uses math, `AirfoilIO` serializes validated geometry, and `AirfoilLib` adds directory management around `AirfoilIO`. `Wing` owns an `Airfoil` and converts normalized section coordinates into physical 3D sections; it does not create a mesh. None of `core/` depends on Qt. The GUI target links the core, but its current placeholder does not instantiate the library.
 
 ### File persistence
 
@@ -40,7 +40,7 @@ See [I/O contracts](core/io/README.md) for filesystem assumptions and [the roadm
 `main.cpp` contains no mathematics. The library-wide conventions are:
 
 - Units: radians internally; airfoil coordinates normalized by chord $c$; physical lengths $= c \bar\ell$ and areas $= c^2\bar A$.
-- Frame: right-handed Cartesian. For airfoils, $+x$ runs from the LE to the TE and $+y$ points up (geometric upper direction; suction and pressure depend on the flow).
+- Frame: right-handed Cartesian. For airfoils, $+x$ runs from the LE to the TE and $+y$ points up (geometric upper direction; suction and pressure depend on the flow). For wings, Z is spanwise, centered at zero, with tips at ±span/2.
 - Numerical geometry uses `double`. See the geometry and I/O READMEs for the checks that use tolerances.
 
 See each subfolder README for the formulas.

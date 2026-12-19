@@ -36,6 +36,7 @@ namespace airfoil::geometry {
     }
 
     double Wing::getVolume() const noexcept {
+        // Airfoil area is already scaled by chord squared.
         return span * airfoil.getArea();
     }
 
@@ -62,6 +63,7 @@ namespace airfoil::geometry {
         if (!std::isfinite(z) || z < -span / 2.0 || z > span / 2.0)
             throw std::invalid_argument("Wing: z must be finite and within [-span/2, span/2]");
 
+        // X and Y are normalized in Airfoil; Z is already a physical station.
         const auto chord = getChordLength();
         std::vector<math::Vector3> surface;
         surface.reserve(points.size());

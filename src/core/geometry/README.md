@@ -1,6 +1,6 @@
-# `src/core/geometry` - Airfoil Model and NACA Generator
+# `src/core/geometry` - Airfoil, NACA Generator and Wing Geometry
 
-The validated 2D airfoil representation and the NACA four-digit section generator.
+The validated 2D airfoil representation, NACA four-digit section generator and constant-section 3D wing model.
 
 ## Operation and overview
 
@@ -8,8 +8,8 @@ The validated 2D airfoil representation and the NACA four-digit section generato
 | --- | --- |
 | Role | Owns the airfoil data model and its invariants; produces airfoils analytically |
 | Namespace | `airfoil::geometry` |
-| Files | `airfoil.h`, `airfoil.cpp`, `naca4.h`, `naca4.cpp` (2 headers, 2 sources) |
-| Project dependencies | `core/math/vector2.h` (both), `core/math/constants.h` (`naca4.cpp`) |
+| Files | `airfoil.h`, `airfoil.cpp`, `naca4.h`, `naca4.cpp`, `wing.h`, `wing.cpp` (3 headers, 3 sources) |
+| Project dependencies | `core/math/vector2.h` (both), `core/math/constants.h` (`naca4.cpp`), `core/math/vector3.h` (`wing.h`) |
 | Used by | `core/io/airfoilio.*`, `core/io/airfoillib.*`, `tests/geometry/*`, `tests/io/airfoilio_test.cpp`, `tests/io/airfoillib_test.cpp` |
 | Build | Part of the `AirfoilSimulator_core` static library; include root is `src/` (so includes read `"core/..."`) |
 | Tests | [Geometry tests](../../../tests/geometry/README.md) and [IO tests](../../../tests/io/README.md) |
@@ -184,3 +184,31 @@ The `getPointCount()` result counts the shared LE twice, and a closed TE twice. 
 | `generate` | none | `Airfoil` named `"NACA " + designation` | $O(N)$ sampling plus $O(N^2)$ validation | `invalid_argument` (chord, $N < 3$, designation); `length_error` or `bad_alloc` for a huge $N$ |
 
 Valid examples: `0012`, `2412`, `4415`. Rejected: `""`, `241`, `24125`, `24A2`, `2400` (zero thickness), `2012` (camber without position), `0412` (position without camber).
+
+
+### Rectangular wing geometry
+
+`Wing` owns an `Airfoil` by value and a finite positive span $b$. The section is constant along the span, without sweep, taper, twist or dihedral. The right-handed frame uses chordwise X, vertical Y and spanwise Z, with the wing centered at Z = 0. Chord and span must use the same physical length unit.
+
+For chord $c$ and normalized section area $A_n$:
+
+- Aspect ratio: $AR = b/c$.
+- Nominal planform area: $S = bc$ (not the actual projected envelope of an overhanging section).
+- Solid extrusion volume: $V = b c^2 A_n = b A$, where `Airfoil::getArea()` already returns physical area, including the trailing-edge closing segment.
+- Section coordinates: $(x,y,z) = (c\bar x,c\bar y,z)$ for finite $z$ in the inclusive interval $[-b/2,b/2]$.
+
+Surface queries return independent vectors in the original LE-to-TE order. They preserve different upper/lower point counts and open trailing edges; they do not generate triangles or end caps.
+
+### `wing.h` and `wing.cpp`
+
+| API | Result or contract | Complexity |
+| --- | --- | --- |
+| Constructor | Owns the supplied valid airfoil; rejects nonfinite or nonpositive span with `invalid_argument` | O(N) for an lvalue airfoil copy; O(1) move |
+| `getAirfoil` | Const reference to owned section | O(1) |
+| `getSpan`, `getChordLength`, `getAspectRatio`, `getPlanformArea` | Physical dimensions, dimensionless aspect ratio and nominal area | O(1) |
+| `getVolume` | Physical section area times span | O(N) |
+| `getUpperSurfaceAt`, `getLowerSurfaceAt` | New vector of physical 3D points; invalid station throws `invalid_argument`; allocation can fail | O(N) |
+| `setSpan` | Validates before assignment; invalid input preserves state | O(1) |
+| `setAirfoil` | Replaces owned section by move; copying an lvalue argument can throw before entry | O(N) copy or O(1) move |
+
+The private `generateSurfaceAt` shares validation and coordinate conversion between both surface queries. Here N denotes the relevant number of section points. The class assumes a valid, non-moved-from airfoil. Finite inputs do not guarantee finite derived products at extreme magnitudes. Concurrent const access requires no concurrent mutation. Mesh generation and export remain separate future operations.

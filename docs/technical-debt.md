@@ -26,6 +26,15 @@ The following items are implemented in the core:
 | Stored metadata | Low | DAT intentionally stores normalized coordinates and display name, not chord, generation parameters or other application state. Keep the single format unless a separate persistence requirement is explicitly introduced. |
 | Exception policy | Low | DAT import treats an empty path as a missing file; direct export and library filename checks treat invalid names/paths as invalid arguments. Filesystem exceptions can propagate. Preserve tested contracts until an API-wide error policy is chosen. |
 
+## Rectangular wing milestone
+
+The constant-section Wing model and its 106 tests are implemented. The latest reported Windows run has 436 passing, 11 skipped and no failures out of 447 discovered tests.
+
+- Geometry is a straight extrusion with nominal rectangular planform; taper, sweep, twist and dihedral are not supported.
+- Extreme finite chord/span values can overflow or underflow derived dimensions or coordinates. Establish numerical bounds if needed.
+- Mesh generation must handle shared leading edges, open or closed trailing edges, unequal point counts, end caps for general simple polygons, consistent winding and watertightness. No mesh or mounting-hole implementation is included in this milestone.
+- Add integration coverage for generated NACA sections and future mesh volume comparisons; the current Wing tests use explicit section geometry.
+
 ## Mathematical and geometry correctness
 
 | Item | Priority | Current behavior and proposed follow-up |

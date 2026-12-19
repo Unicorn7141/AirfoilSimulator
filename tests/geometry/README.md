@@ -1,4 +1,4 @@
-# `tests/geometry` - Airfoil and NACA4 Tests
+# `tests/geometry` - Airfoil, NACA4 and Wing Tests
 
 GoogleTest suites for [`src/core/geometry`](../../src/core/geometry/README.md).
 
@@ -6,9 +6,9 @@ GoogleTest suites for [`src/core/geometry`](../../src/core/geometry/README.md).
 
 | Item | Value |
 | --- | --- |
-| Files | `airfoil_test.cpp`, `naca4_test.cpp` (0 headers, 2 sources) |
-| Suites | `AirfoilTest`, `NACA4Test` |
-| Under test | `geometry::Airfoil` (public API only; private helpers are exercised through the constructor) and `geometry::NACA4` |
+| Files | `airfoil_test.cpp`, `naca4_test.cpp`, `wing_test.cpp` (0 headers, 3 sources) |
+| Suites | `AirfoilTest`, `NACA4Test`, `WingTest` |
+| Under test | `geometry::Airfoil` (public API only; private helpers are exercised through the constructor), `geometry::NACA4` and `geometry::Wing` |
 | Build and run | Same `AirfoilSimulator_tests` executable and CTest registration as [`tests/math`](../math/README.md) |
 
 Strategy: `airfoil_test.cpp` uses small piecewise-linear profiles whose area, perimeter, thickness and camber can be computed by hand. Results therefore check against independent values, not against the implementation. `naca4_test.cpp` checks the generator against analytic NACA properties.
@@ -59,3 +59,11 @@ NACA checks:
 `ValidatesDesignations`, `RejectsInvalidInputs` (`24A2`, $N = 2$, bad chords), `DefaultGeometryHas150PointsPerSurfaceAndClosedEdges`, `Symmetric0012HasMirroredSurfaces`, `Symmetric0012UsesCosineSpacing`, `PairedMidpointsRecover2412Camber`, `OpenCamberedTrailingEdgeUsesEndpointDistance`, `PhysicalDimensionsScaleWithChord`.
 
 See [technical debt](../../docs/technical-debt.md) for proposed coverage improvements and the maximum-camber counterexample.
+
+### `wing_test.cpp`
+
+106 fixture tests cover construction, span validation (including signed zero, NaN and infinities), airfoil ownership, getters, aspect ratio, nominal planform area, volume and dimensional scaling, setter behavior, independent copies, inclusive tip stations and adjacent floating-point values, open/closed trailing edges, unequal surface point counts, constant sections, point ordering and nonthrowing API contracts.
+
+The open-edge volume regression uses chord 0.4 m and span 0.75 m. Upper points are (0,0), (0.3,0.15), (0.8,0.10), (1,0.03); lower points are (0,0), (0.4,-0.08), (1,-0.03). Independent trapezoid areas are 0.0225 + 0.0625 + 0.013 = 0.098 above the chord and 0.016 + 0.033 = 0.049 below. The expected physical volume is (0.098 + 0.049) × 0.4² × 0.75 = 0.01764 m³.
+
+Reported Windows milestone: 436 passed, 11 skipped, 0 failed across 447 discovered tests. Mesh topology and aerodynamic behavior are not tested by this suite.
